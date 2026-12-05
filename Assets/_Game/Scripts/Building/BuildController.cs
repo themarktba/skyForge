@@ -1,0 +1,288 @@
+using System;
+using SkyForge.Parts;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace SkyForge.Building
+{
+    /// <summary>
+    /// The local player's building "hands": reads input, works out what the pointer is aiming at,
+    /// shows the ghost, and turns clicks into build commands.
+    ///
+    /// Keys: 1/2/3 = Place/Delete/Paint, R/T/F = turn/tilt/roll (hold Shift to reverse),
+    ///       Ctrl+Z = undo, Ctrl+Y = redo, left click = use tool.
+    /// </summary>
+    public class BuildController : MonoBehaviour
+    {
+        [Header("References")]
+        [SerializeField] private InputActionAsset controls;
+        [SerializeField] private PartCatalog catalog;
+        [SerializeField] private BuildZone zone;
+        [SerializeField] private BuildView view;
+        [SerializeField] private GhostPreview ghost;
+        [SerializeField] private Camera viewCamera;
+
+        [Header("Settings")]
+        [Tooltip("How many steps each player can undo (spec: at least 50).")]
+        [SerializeField] private int undoSteps = 100;
+        [SerializeField] private float maxReach = 500f;
+        [SerializeField] private Color32 startColor = new Color32(230, 230, 230, 255);
+
+        [Header("Ghost colours")]
+        [SerializeField] private Color validColor = new Color(0.35f, 1f, 0.45f, 0.45f);
+        [SerializeField] private Color invalidColor = new Color(1f, 0.25f, 0.2f, 0.45f);
+        [SerializeField] private Color deleteColor = new Color(1f, 0.15f, 0.1f, 0.55f);
+
+        /// <summary>Raised whenever something the HUD shows has changed.</summary>
+        public event Action StateChanged;
+
+        /// <summary>Set by the HUD: returns true when a screen position is over UI (so clicks don't build).</summary>
+        public Func<Vector2, bool> IsPointerOverUI { get; set; }
+
+        public BuildModel Model { get; private set; }
+        public BuildHistory History { get; private set; }
+        public PartCatalog Catalog => catalog;
+        public BuildTool Tool { get; private set; } = BuildTool.Place;
+        public PartDefinition SelectedPart { get; private set; }
+        public Color32 SelectedColor { get; private set; }
+        public byte Rotation { get; private set; } = PartRotations.Identity;
+        public string Status { get; private set; } = "";
+
+        private InputActionMap buildMap;
+        private InputAction point, use, turn, tilt, roll, reverse, toolPlace, toolDelete, toolPaint, undo, redo;
+
+        private void Awake()
+        {
+            if (viewCamera == null) viewCamera = Camera.main;
+            SelectedColor = startColor;
+            if (catalog.Parts.Count > 0) SelectedPart = catalog.Parts[0];
+
+            Model = new BuildModel(catalog, zone.CreateRules());
+            History = new BuildHistory(Model, undoSteps);
+            view.Bind(Model);
+
+            Model.PartAdded += _ => NotifyChanged();
+            Model.PartRemoved += _ => NotifyChanged();
+            History.Changed += NotifyChanged;
+        }
+
+        private void OnEnable()
+        {
+            buildMap = controls.FindActionMap("Build", throwIfNotFound: true);
+            point = buildMap.FindAction("Point", true);
+            use = buildMap.FindAction("Use", true);
+            turn = buildMap.FindAction("Turn", true);
+            tilt = buildMap.FindAction("Tilt", true);
+            roll = buildMap.FindAction("Roll", true);
+            reverse = buildMap.FindAction("Reverse", true);
+            toolPlace = buildMap.FindAction("ToolPlace", true);
+            toolDelete = buildMap.FindAction("ToolDelete", true);
+            toolPaint = buildMap.FindAction("ToolPaint", true);
+            undo = buildMap.FindAction("Undo", true);
+            redo = buildMap.FindAction("Redo", true);
+            buildMap.Enable();
+        }
+
+        private void OnDisable()
+        {
+            buildMap?.Disable();
+            if (ghost != null) ghost.Hide();
+        }
+
+        // ---------- Public API (used by the HUD, and later by touch controls) ----------
+
+        public void SetTool(BuildTool tool)
+        {
+            if (Tool == tool) return;
+            Tool = tool;
+            NotifyChanged();
+        }
+
+        public void SelectPart(PartDefinition part)
+        {
+            if (part == null || part == SelectedPart) return;
+            SelectedPart = part;
+            Tool = BuildTool.Place; // picking a part means you want to place it
+            NotifyChanged();
+        }
+
+        public void SelectColor(Color32 color)
+        {
+            SelectedColor = color;
+            NotifyChanged();
+        }
+
+        public void Rotate(RotateAxis axis, bool reversed = false)
+        {
+            Rotation = PartRotations.Rotate(Rotation, GetRotationAxis(axis), reversed ? -1 : 1);
+            NotifyChanged();
+        }
+
+        public void Undo() => History.Undo();
+        public void Redo() => History.Redo();
+
+        // ---------- Per frame ----------
+
+        private void Update()
+        {
+            HandleShortcuts();
+
+            Vector2 pointer = point.ReadValue<Vector2>();
+            bool overUI = IsPointerOverUI != null && IsPointerOverUI(pointer);
+            if (overUI || !TryAim(pointer, out Aim aim))
+            {
+                ghost.Hide();
+                SetStatus("");
+                return;
+            }
+
+            switch (Tool)
+            {
+                case BuildTool.Place: UpdatePlace(aim); break;
+                case BuildTool.Delete: UpdateDelete(aim); break;
+                case BuildTool.Paint: UpdatePaint(aim); break;
+            }
+        }
+
+        private void HandleShortcuts()
+        {
+            if (toolPlace.WasPressedThisFrame()) SetTool(BuildTool.Place);
+            if (toolDelete.WasPressedThisFrame()) SetTool(BuildTool.Delete);
+            if (toolPaint.WasPressedThisFrame()) SetTool(BuildTool.Paint);
+
+            bool reversed = reverse.IsPressed();
+            if (turn.WasPressedThisFrame()) Rotate(RotateAxis.Turn, reversed);
+            if (tilt.WasPressedThisFrame()) Rotate(RotateAxis.Tilt, reversed);
+            if (roll.WasPressedThisFrame()) Rotate(RotateAxis.Roll, reversed);
+
+            if (undo.WasPressedThisFrame()) Undo();
+            if (redo.WasPressedThisFrame()) Redo();
+        }
+
+        private void UpdatePlace(Aim aim)
+        {
+            if (SelectedPart == null) return;
+
+            PlacementResult result = Model.CanPlace(SelectedPart.Id, aim.PlaceCell, Rotation);
+            bool valid = result == PlacementResult.Ok;
+            ghost.Show(SelectedPart, BuildGrid.CellToWorld(aim.PlaceCell), PartRotations.ToQuaternion(Rotation),
+                valid ? validColor : invalidColor);
+            SetStatus(valid ? "" : Describe(result));
+
+            if (valid && use.WasPressedThisFrame())
+            {
+                var part = new PlacedPart(Model.AllocateId(), SelectedPart.Id, aim.PlaceCell, Rotation, SelectedColor);
+                History.Execute(new PlacePartCommand(part));
+            }
+        }
+
+        private void UpdateDelete(Aim aim)
+        {
+            if (!ShowHighlight(aim, deleteColor)) return;
+            if (use.WasPressedThisFrame()) History.Execute(new RemovePartCommand(aim.Part.Id));
+        }
+
+        private void UpdatePaint(Aim aim)
+        {
+            Color preview = SelectedColor;
+            preview.a = 0.6f;
+            if (!ShowHighlight(aim, preview)) return;
+
+            bool alreadyThatColor = aim.Part.Color.Equals(SelectedColor);
+            if (use.WasPressedThisFrame() && !alreadyThatColor)
+            {
+                History.Execute(new PaintPartCommand(aim.Part.Id, SelectedColor));
+            }
+        }
+
+        /// <summary>Draws the ghost slightly larger than the aimed-at part, as a highlight.</summary>
+        private bool ShowHighlight(Aim aim, Color color)
+        {
+            SetStatus("");
+            if (!aim.HitPart || !catalog.TryGet(aim.Part.PartId, out PartDefinition definition))
+            {
+                ghost.Hide();
+                return false;
+            }
+            ghost.Show(definition, BuildView.PartWorldPosition(aim.Part), BuildView.PartWorldRotation(aim.Part), color, 1.04f);
+            return true;
+        }
+
+        // ---------- Aiming ----------
+
+        private struct Aim
+        {
+            public bool HitPart;       // true if the pointer is on a part (not the ground)
+            public PlacedPart Part;    // the part under the pointer (when HitPart)
+            public Vector3Int PlaceCell; // where a new part would go
+        }
+
+        private bool TryAim(Vector2 screenPosition, out Aim aim)
+        {
+            aim = default;
+            Ray ray = viewCamera.ScreenPointToRay(screenPosition);
+            if (!Physics.Raycast(ray, out RaycastHit hit, maxReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return false;
+
+            if (BuildView.TryGetPartId(hit.collider, out int partId) && Model.TryGetPart(partId, out PlacedPart part))
+            {
+                // Step a hair *into* the part to find the cell we hit, then one cell out along the face.
+                Vector3Int hitCell = BuildGrid.WorldToCell(hit.point - hit.normal * 0.01f);
+                aim.HitPart = true;
+                aim.Part = part;
+                aim.PlaceCell = hitCell + BuildGrid.SnapToAxis(hit.normal);
+                return true;
+            }
+
+            // Hit the ground (or anything that isn't a part): build on the cell just above the hit point.
+            aim.PlaceCell = BuildGrid.WorldToCell(hit.point + hit.normal * 0.01f);
+            return true;
+        }
+
+        /// <summary>
+        /// Turning is always around world up. Tilt and roll use the camera's right/forward direction,
+        /// snapped to the nearest grid axis, so "tilt" always tips the part towards you.
+        /// </summary>
+        private Vector3 GetRotationAxis(RotateAxis axis)
+        {
+            Transform cam = viewCamera.transform;
+            switch (axis)
+            {
+                case RotateAxis.Tilt: return SnapFlat(cam.right);
+                case RotateAxis.Roll: return SnapFlat(cam.forward);
+                default: return Vector3.up;
+            }
+        }
+
+        private static Vector3 SnapFlat(Vector3 direction)
+        {
+            direction.y = 0f;
+            return Mathf.Abs(direction.x) >= Mathf.Abs(direction.z)
+                ? new Vector3(Mathf.Sign(direction.x), 0f, 0f)
+                : new Vector3(0f, 0f, Mathf.Sign(direction.z));
+        }
+
+        // ---------- Helpers ----------
+
+        private string Describe(PlacementResult result)
+        {
+            switch (result)
+            {
+                case PlacementResult.Overlap: return "Something is already there";
+                case PlacementResult.OutsideZone: return "Outside the build zone";
+                case PlacementResult.PartLimit: return $"Part limit reached ({Model.Rules.MaxParts})";
+                case PlacementResult.UnknownPart: return "Unknown part";
+                default: return "";
+            }
+        }
+
+        private void SetStatus(string status)
+        {
+            if (status == Status) return;
+            Status = status;
+            NotifyChanged();
+        }
+
+        private void NotifyChanged() => StateChanged?.Invoke();
+    }
+}

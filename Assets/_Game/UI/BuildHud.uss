@@ -1,0 +1,138 @@
+/* SkyForge build HUD - dark slate panels with a warm amber accent. */
+
+.hud {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+}
+
+.panel {
+    position: absolute;
+    background-color: rgba(24, 30, 38, 0.82);
+    border-radius: 10px;
+    padding: 8px;
+}
+
+/* ---- Top bar ---- */
+.top-bar {
+    top: 12px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+    align-items: center;
+    min-width: 640px;
+}
+
+.status {
+    flex-grow: 1;
+    -unity-text-align: middle-center;
+    color: rgb(255, 150, 120);
+    font-size: 19px;
+    margin: 0 12px;
+}
+
+.count {
+    color: rgb(210, 220, 230);
+    font-size: 18px;
+    margin-right: 6px;
+    min-width: 120px;
+    -unity-text-align: middle-right;
+}
+
+/* ---- Tool bar (left) ---- */
+.tool-bar {
+    left: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 10px;
+}
+
+.hint {
+    color: rgb(150, 160, 172);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+}
+
+/* ---- Part bar (bottom) ---- */
+.part-bar {
+    bottom: 12px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+}
+
+/* ---- Colour bar (right) ---- */
+.color-bar {
+    right: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 120px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* ---- Buttons ---- */
+Button {
+    background-color: rgb(52, 62, 76);
+    color: rgb(230, 236, 242);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 8px;
+    margin: 3px;
+    font-size: 18px;
+}
+
+Button:hover {
+    background-color: rgb(68, 80, 98);
+}
+
+Button:active {
+    background-color: rgb(90, 104, 124);
+}
+
+Button:disabled {
+    opacity: 0.35;
+}
+
+Button.selected {
+    border-color: rgb(255, 176, 56);
+    background-color: rgb(78, 70, 52);
+}
+
+.tool-button {
+    width: 92px;
+    height: 68px;
+    white-space: normal;
+}
+
+.small-button {
+    width: 78px;
+    height: 40px;
+}
+
+.part-button {
+    width: 116px;
+    height: 64px;
+}
+
+.swatch {
+    width: 38px;
+    height: 38px;
+    margin: 3px;
+    padding: 0;
+    border-radius: 6px;
+}
+
+.swatch:hover {
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* Keep the swatch's own colour when selected; only the border changes. */
+.swatch.selected {
+    border-color: rgb(255, 176, 56);
+    border-width: 3px;
+}

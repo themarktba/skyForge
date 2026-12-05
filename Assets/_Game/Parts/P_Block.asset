@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Block
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: block
+  displayName: Block
+  category: 0
+  prefab: {fileID: 3282650966972684753, guid: 9852485527efbf94cbd8a865b897f038, type: 3}
+  mass: 10
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 0

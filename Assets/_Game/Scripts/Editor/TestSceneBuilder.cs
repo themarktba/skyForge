@@ -1,12 +1,16 @@
 using System.IO;
 using System.Linq;
+using SkyForge.Building;
 using SkyForge.Core;
+using SkyForge.Parts;
+using SkyForge.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace SkyForge.EditorTools
 {
@@ -51,16 +55,70 @@ namespace SkyForge.EditorTools
             Material zoneMat = CreateOrUpdateMaterial(BuildZoneMaterialPath, grid,
                 new Color(0.55f, 0.75f, 0.95f), BuildZoneSize);
 
+            PartAssetsBuilder.EnsureAll();
+
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Load the catalog only now: opening a new scene can unload assets that were just created,
+            // which would leave an earlier reference pointing at nothing.
+            var catalog = AssetDatabase.LoadAssetAtPath<PartCatalog>(PartAssetsBuilder.CatalogPath);
 
             SetupLighting();
             CreateGround(groundMat);
-            CreateBuildZone(zoneMat);
-            CreateCamera();
+            BuildZone zone = CreateBuildZone(zoneMat);
+            Camera camera = CreateCamera();
+            CreateBuildSystem(catalog, zone, camera);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
-            Debug.Log($"SkyForge: created {ScenePath}. Press Play to try the orbit camera.");
+            Debug.Log($"SkyForge: created {ScenePath}. Press Play to start building.");
+        }
+
+        /// <summary>
+        /// Build mode objects: the parts container (BuildView), the controller + ghost, and the HUD.
+        /// All references are wired up here so nothing needs dragging in the Inspector.
+        /// </summary>
+        private static void CreateBuildSystem(PartCatalog catalog, BuildZone zone, Camera camera)
+        {
+            var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
+
+            var viewObject = new GameObject("Build");
+            var view = viewObject.AddComponent<BuildView>();
+            SetReferences(view, ("catalog", catalog));
+
+            var builderObject = new GameObject("BuildController");
+            var ghost = builderObject.AddComponent<GhostPreview>();
+            SetReferences(ghost, ("ghostMaterial", AssetDatabase.LoadAssetAtPath<Material>(PartAssetsBuilder.GhostMaterialPath)));
+            var controller = builderObject.AddComponent<BuildController>();
+            SetReferences(controller,
+                ("controls", controls), ("catalog", catalog), ("zone", zone),
+                ("view", view), ("ghost", ghost), ("viewCamera", camera));
+
+            var hudObject = new GameObject("BuildHUD");
+            var document = hudObject.AddComponent<UIDocument>();
+            document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PartAssetsBuilder.PanelSettingsPath);
+            var hud = hudObject.AddComponent<BuildHud>();
+            SetReferences(hud,
+                ("controller", controller),
+                ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
+        }
+
+        /// <summary>Sets private [SerializeField] object references through Unity's serialization API.</summary>
+        private static void SetReferences(Object target, params (string field, Object value)[] references)
+        {
+            var serialized = new SerializedObject(target);
+            foreach (var (field, value) in references)
+            {
+                SerializedProperty property = serialized.FindProperty(field);
+                if (property == null)
+                {
+                    Debug.LogError($"SkyForge: {target.GetType().Name} has no field '{field}'.");
+                    continue;
+                }
+                if (value == null) Debug.LogError($"SkyForge: missing asset for {target.GetType().Name}.{field}.");
+                property.objectReferenceValue = value;
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ---------- Scene objects ----------
@@ -103,22 +161,26 @@ namespace SkyForge.EditorTools
             ground.isStatic = true;
         }
 
-        private static void CreateBuildZone(Material material)
+        private static BuildZone CreateBuildZone(Material material)
         {
-            // A flat tinted square marking where building is allowed.
-            // Visual only for now; Milestone 2 adds the real BuildZone logic.
-            GameObject zone = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            zone.name = "BuildZone";
-            Object.DestroyImmediate(zone.GetComponent<Collider>()); // the ground handles clicks
-            zone.transform.SetPositionAndRotation(new Vector3(0f, 0.02f, 0f), Quaternion.Euler(90f, 0f, 0f));
-            zone.transform.localScale = new Vector3(BuildZoneSize, BuildZoneSize, 1f);
-            var renderer = zone.GetComponent<MeshRenderer>();
+            // The BuildZone object defines the buildable cells; its child is the tinted floor you see.
+            var zoneObject = new GameObject("BuildZone");
+            var zone = zoneObject.AddComponent<BuildZone>();
+
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            floor.name = "ZoneFloor";
+            Object.DestroyImmediate(floor.GetComponent<Collider>()); // the ground handles clicks
+            floor.transform.SetParent(zoneObject.transform, false);
+            floor.transform.SetLocalPositionAndRotation(new Vector3(0f, 0.02f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            floor.transform.localScale = new Vector3(BuildZoneSize, BuildZoneSize, 1f);
+            var renderer = floor.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
-            zone.isStatic = true;
+            floor.isStatic = true;
+            return zone;
         }
 
-        private static void CreateCamera()
+        private static Camera CreateCamera()
         {
             var cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
             var camera = cameraObject.AddComponent<Camera>();
@@ -135,13 +197,11 @@ namespace SkyForge.EditorTools
             if (controls == null)
             {
                 Debug.LogError($"SkyForge: couldn't find {ControlsPath}. Assign it on the camera by hand.");
-                return;
+                return camera;
             }
 
-            // 'controls' is a private [SerializeField], so set it through Unity's serialization API.
-            var serialized = new SerializedObject(orbit);
-            serialized.FindProperty("controls").objectReferenceValue = controls;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            SetReferences(orbit, ("controls", controls));
+            return camera;
         }
 
         // ---------- Assets ----------
