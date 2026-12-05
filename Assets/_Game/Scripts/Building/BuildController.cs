@@ -39,6 +39,9 @@ namespace SkyForge.Building
         /// <summary>Set by the HUD: returns true when a screen position is over UI (so clicks don't build).</summary>
         public Func<Vector2, bool> IsPointerOverUI { get; set; }
 
+        /// <summary>Set by the HUD: returns true while the player is typing in a text field (so keys don't build).</summary>
+        public Func<bool> IsKeyboardCaptured { get; set; }
+
         public BuildModel Model { get; private set; }
         public BuildHistory History { get; private set; }
         public PartCatalog Catalog => catalog;
@@ -146,6 +149,8 @@ namespace SkyForge.Building
 
         private void HandleShortcuts()
         {
+            if (IsKeyboardCaptured != null && IsKeyboardCaptured()) return;
+
             if (toolPlace.WasPressedThisFrame()) SetTool(BuildTool.Place);
             if (toolDelete.WasPressedThisFrame()) SetTool(BuildTool.Delete);
             if (toolPaint.WasPressedThisFrame()) SetTool(BuildTool.Paint);

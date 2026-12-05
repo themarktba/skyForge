@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SkyForge.Building;
 using SkyForge.Parts;
+using SkyForge.Saving;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -36,6 +37,7 @@ namespace SkyForge.UI
         private readonly List<(Color32 color, VisualElement swatch)> swatches = new List<(Color32, VisualElement)>();
         private Button undoButton, redoButton;
         private Label countLabel, statusLabel;
+        private BuildsPanel buildsPanel;
 
         // UIDocument creates its root in OnEnable, so we build our UI in Start (runs after every OnEnable).
         private void Start()
@@ -46,6 +48,7 @@ namespace SkyForge.UI
 
             controller.StateChanged += Refresh;
             controller.IsPointerOverUI = IsOverUI;
+            controller.IsKeyboardCaptured = IsTyping;
             Refresh();
         }
 
@@ -54,6 +57,7 @@ namespace SkyForge.UI
             if (controller == null) return;
             controller.StateChanged -= Refresh;
             if (controller.IsPointerOverUI == IsOverUI) controller.IsPointerOverUI = null;
+            if (controller.IsKeyboardCaptured == IsTyping) controller.IsKeyboardCaptured = null;
         }
 
         private void BuildLayout()
@@ -71,6 +75,11 @@ namespace SkyForge.UI
             countLabel = new Label();
             countLabel.AddToClassList("count");
             top.Add(countLabel);
+
+            // Save / load window, opened from the top bar.
+            var library = new BuildLibrary(controller.Model, controller.History, new BuildStorage(BuildStorage.DefaultDirectory));
+            buildsPanel = new BuildsPanel(hud, library, () => controller.Model.Count);
+            AddButton(top, "Builds", "Save / load builds", buildsPanel.Toggle, "small-button");
 
             // Left: tools.
             var tools = AddPanel(hud, "tool-bar");
@@ -129,6 +138,13 @@ namespace SkyForge.UI
             var flipped = new Vector2(screenPosition.x, Screen.height - screenPosition.y);
             Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(panel, flipped);
             return panel.Pick(panelPosition) != null; // layout containers are set to ignore picking
+        }
+
+        /// <summary>True while a text field (e.g. the build name) has keyboard focus.</summary>
+        private bool IsTyping()
+        {
+            var focused = root?.panel?.focusController?.focusedElement as VisualElement;
+            return focused != null && (focused is TextField || focused.GetFirstAncestorOfType<TextField>() != null);
         }
 
         // ---------- Small builders ----------

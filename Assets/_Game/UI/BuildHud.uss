@@ -136,3 +136,89 @@ Button.selected {
     border-color: rgb(255, 176, 56);
     border-width: 3px;
 }
+
+/* ---- Builds (save / load) window ---- */
+.hidden {
+    display: none;
+}
+
+.builds-panel {
+    top: 70px;
+    left: 50%;
+    translate: -50% 0;
+    width: 560px;
+    max-height: 520px;
+    padding: 12px;
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.panel-title {
+    flex-grow: 1;
+    color: rgb(255, 196, 110);
+    font-size: 22px;
+    -unity-font-style: bold;
+    margin-left: 4px;
+}
+
+.name-field {
+    flex-grow: 1;
+    font-size: 18px;
+    margin: 3px;
+}
+
+.name-field > .unity-base-text-field__input {
+    background-color: rgb(14, 18, 24);
+    color: rgb(235, 240, 245);
+    border-color: rgb(80, 92, 108);
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+.panel-message {
+    color: rgb(160, 220, 170);
+    font-size: 16px;
+    margin: 6px 4px;
+    white-space: normal;
+}
+
+.panel-message.error {
+    color: rgb(255, 140, 120);
+}
+
+.build-list {
+    max-height: 340px;
+    margin-top: 4px;
+}
+
+.build-row {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    margin: 2px 0;
+    padding: 2px 4px;
+}
+
+.build-name {
+    flex-grow: 1;
+    color: rgb(225, 232, 240);
+    font-size: 17px;
+    margin-left: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+Button.danger {
+    background-color: rgb(96, 46, 46);
+}
+
+Button.danger:hover {
+    background-color: rgb(124, 56, 56);
+}
+
+Button.confirming {
+    background-color: rgb(170, 110, 30);
+    border-color: rgb(255, 196, 110);
+}
