@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "unity-editor-mcp": {
+      "type": "stdio",
+      "command": "C:\\Users\\mark\\AppData\\Local\\Microsoft\\WindowsApps\\unity.exe",
+      "args": ["mcp", "--tool-groups", "--project-path", "C:\\dev\\sky_forge"]
+    }
+  }
+}

@@ -1,0 +1,197 @@
+{
+    "version": 1,
+    "name": "SkyForgeControls",
+    "maps": [
+        {
+            "name": "Camera",
+            "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a01",
+            "actions": [
+                {
+                    "name": "PointerDelta",
+                    "type": "Value",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a02",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "OrbitButton",
+                    "type": "Button",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a03",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "PanButton",
+                    "type": "Button",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a04",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "PanModifier",
+                    "type": "Button",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a05",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "ScrollZoom",
+                    "type": "Value",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a06",
+                    "expectedControlType": "Axis",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "StickOrbit",
+                    "type": "Value",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a07",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
+                    "name": "StickPan",
+                    "type": "Value",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a08",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
+                    "name": "StickZoom",
+                    "type": "Value",
+                    "id": "6b1d2f0e-3a51-4c8e-9f0a-1c2d3e4f5a09",
+                    "expectedControlType": "Axis",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b01",
+                    "path": "<Mouse>/delta",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "PointerDelta",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b02",
+                    "path": "<Mouse>/rightButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "OrbitButton",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b03",
+                    "path": "<Mouse>/middleButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "PanButton",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b04",
+                    "path": "<Keyboard>/shift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "PanModifier",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b05",
+                    "path": "<Mouse>/scroll/y",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ScrollZoom",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b06",
+                    "path": "<Gamepad>/rightStick",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StickOrbit",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b07",
+                    "path": "<Gamepad>/leftStick",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StickPan",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "Triggers",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b08",
+                    "path": "1DAxis",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StickZoom",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "negative",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b09",
+                    "path": "<Gamepad>/leftTrigger",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StickZoom",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "positive",
+                    "id": "7c2e3f1a-4b62-4d9f-8a1b-2d3e4f5a6b0a",
+                    "path": "<Gamepad>/rightTrigger",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StickZoom",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

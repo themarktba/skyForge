@@ -1,0 +1,27 @@
+# Let Git normalise line endings for text files.
+* text=auto
+
+# Unity text assets (YAML) - treat as text, keep LF like Unity writes them.
+*.unity        text eol=lf
+*.prefab       text eol=lf
+*.asset        text eol=lf
+*.mat          text eol=lf
+*.meta         text eol=lf
+*.controller   text eol=lf
+*.anim         text eol=lf
+*.inputactions text eol=lf
+*.asmdef       text eol=lf
+
+# Binary files - never diff or touch line endings.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.psd   binary
+*.tga   binary
+*.fbx   binary
+*.obj   binary
+*.wav   binary
+*.mp3   binary
+*.ogg   binary
+*.ttf   binary
+*.otf   binary
