@@ -15,5 +15,6 @@ namespace SkyForge.Parts
         Motor = 5,    // the part on its top face (+Y) spins around the motor's local Y axis
         Wing = 6,     // a flat plate: pushes back against air (or water) moving through its local Y
         Propeller = 7, // pushes towards its local +Z while its keys are held
+        Flap = 8,      // a wing whose back half tilts: pitch / roll / yaw control for planes (and boat rudders)
     }
 }

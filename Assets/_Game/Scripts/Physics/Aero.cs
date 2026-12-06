@@ -25,6 +25,27 @@ namespace SkyForge.VehiclePhysics
         }
 
         /// <summary>
+        /// How a push at some point of a machine turns it, split into the three ways a plane can turn.
+        /// Each result is the lever arm in metres (0 = that push doesn't turn the machine that way):
+        ///   pitch &gt; 0: lifts the nose,  roll &gt; 0: lifts the right side (rolls left),  yaw &gt; 0: swings the nose left.
+        /// Flaps use it to work out by themselves which way to tilt for each key.
+        /// </summary>
+        /// <param name="offset">From the machine's balance point to where the push happens.</param>
+        /// <param name="push">Direction of the push (unit length).</param>
+        /// <param name="forward">The machine's forward (unit, level).</param>
+        /// <param name="up">The machine's up (unit).</param>
+        public static void TurnArms(Vector3 offset, Vector3 push, Vector3 forward, Vector3 up,
+            out float pitch, out float roll, out float yaw)
+        {
+            Vector3 right = Vector3.Cross(up, forward);
+            Vector3 torque = Vector3.Cross(offset, push);
+            // A torque spins the machine; the point at "direction" then moves along torque x direction.
+            pitch = Vector3.Dot(Vector3.Cross(torque, forward), up);  // nose moves up
+            roll = Vector3.Dot(Vector3.Cross(torque, right), up);     // right side moves up
+            yaw = -Vector3.Dot(Vector3.Cross(torque, forward), right); // nose moves left
+        }
+
+        /// <summary>
         /// Propeller thrust falls off as the air (or water) already rushes past at its top speed,
         /// so a propeller plane has a natural top speed. Reversing gives less thrust.
         /// </summary>

@@ -116,13 +116,31 @@ namespace SkyForge.EditorTools
             foreach (PartDefinition d in new[] { thruster, hinge, motor }) EditorUtility.SetDirty(d);
 
             // ---- Milestone 6: air and water ----
-            GameObject wingPrefab = CreateWingPrefab(partMaterial, metal);
+            GameObject wingPrefab = CreateWingPrefab(partMaterial);
+            GameObject flapPrefab = CreateFlapPrefab(partMaterial);
             GameObject propellerPrefab = CreatePropellerPrefab(partMaterial, metal);
             GameObject floatPrefab = CreateFloatPrefab(partMaterial, metal);
 
             PartDefinition wing = EnsureDefinition("P_Wing", "wing", "Wing", PartCategory.Aero, wingPrefab, 3f,
                 function: PartFunction.Wing);
             wing.SetControls(new[] { new PartSettingDefinition("lift", "Lift", 1f, 0.25f, 3f, 0.25f, "x") }, new PartKeyDefinition[0]);
+
+            PartDefinition flap = EnsureDefinition("P_Flap", "flap", "Flap", PartCategory.Aero, flapPrefab, 3f,
+                powered: true, function: PartFunction.Flap);
+            flap.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("angle", "Max tilt", 20f, 5f, 40f, 5f, "°"),
+                    new PartSettingDefinition("lift", "Lift", 1f, 0.25f, 3f, 0.25f, "x"),
+                    PartSettingDefinition.Toggle("pitch", "Pitch keys", true),
+                    PartSettingDefinition.Toggle("turn", "Turn with A / D", true),
+                    PartSettingDefinition.Toggle("invert", "Reverse", false),
+                },
+                new[]
+                {
+                    new PartKeyDefinition("up", "Nose up", "<Keyboard>/i"),
+                    new PartKeyDefinition("down", "Nose down", "<Keyboard>/k"),
+                });
 
             PartDefinition propeller = EnsureDefinition("P_Propeller", "propeller", "Propeller", PartCategory.Aero, propellerPrefab, 6f,
                 powered: true, function: PartFunction.Propeller);
@@ -146,13 +164,14 @@ namespace SkyForge.EditorTools
             hinge.SetBuoyancy(6f);
             motor.SetBuoyancy(8f);
             wing.SetBuoyancy(4f);
+            flap.SetBuoyancy(4f);
             propeller.SetBuoyancy(4f);
             floatBlock.SetBuoyancy(60f);
-            foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, propeller, floatBlock })
+            foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock })
                 EditorUtility.SetDirty(d);
 
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
-            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, propeller, floatBlock });
+            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -560,18 +579,43 @@ namespace SkyForge.EditorTools
         }
 
         /// <summary>
-        /// Wing: a thin painted plate (0.2 thick) filling the cell's width and depth, with a rounded metal
-        /// front edge at +Z so you can see which way it faces. Its flat side (local Y) gives the lift.
+        /// Wing: a thin painted plate (0.2 thick) filling the cell's width and depth. The front edge (+Z)
+        /// is rounded and the back edge is thinner, like a real wing, so you can see which way it faces.
+        /// Its flat side (local Y) gives the lift.
         /// </summary>
-        private static GameObject CreateWingPrefab(Material partMaterial, Material metal)
+        private static GameObject CreateWingPrefab(Material partMaterial)
         {
             var root = new GameObject("Wing");
             var collider = root.AddComponent<BoxCollider>();
             collider.size = new Vector3(1f, 0.2f, 1f);
-            AddVisualCube(root.transform, "Plate", partMaterial, new Vector3(0f, 0f, -0.05f), new Vector3(1f, 0.16f, 0.9f));
-            AddVisualCylinder(root.transform, "LeadingEdge", metal, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(0f, 0f, 90f),
-                new Vector3(0.16f, 0.5f, 0.16f), unpainted: true);
+            AddVisualCube(root.transform, "Plate", partMaterial, new Vector3(0f, 0f, 0.07f), new Vector3(1f, 0.16f, 0.7f));
+            AddVisualCylinder(root.transform, "LeadingEdge", partMaterial, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(0f, 0f, 90f),
+                new Vector3(0.16f, 0.5f, 0.16f), unpainted: false);
+            AddVisualCube(root.transform, "TrailingEdge", partMaterial, new Vector3(0f, 0f, -0.39f), new Vector3(1f, 0.08f, 0.22f));
             return SavePrefab(root, $"{PrefabFolder}/Wing.prefab");
+        }
+
+        /// <summary>
+        /// Flap: the front half is a wing (rounded front edge at +Z); the back half is the "Surface" child,
+        /// which tilts up and down around the hinge line across the middle while you steer.
+        /// </summary>
+        private static GameObject CreateFlapPrefab(Material partMaterial)
+        {
+            var root = new GameObject("Flap");
+            var collider = root.AddComponent<BoxCollider>();
+            collider.size = new Vector3(1f, 0.2f, 1f);
+            AddVisualCube(root.transform, "Front", partMaterial, new Vector3(0f, 0f, 0.21f), new Vector3(1f, 0.16f, 0.42f));
+            AddVisualCylinder(root.transform, "LeadingEdge", partMaterial, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(0f, 0f, 90f),
+                new Vector3(0.16f, 0.5f, 0.16f), unpainted: false);
+            AddVisualCylinder(root.transform, "HingeLine", partMaterial, new Vector3(0f, 0f, -0.02f), Quaternion.Euler(0f, 0f, 90f),
+                new Vector3(0.12f, 0.49f, 0.12f), unpainted: false);
+
+            // Pivot on the hinge line, so turning the Surface swings its back edge up and down.
+            var surface = new GameObject("Surface").transform;
+            surface.SetParent(root.transform, false);
+            surface.localPosition = new Vector3(0f, 0f, -0.02f);
+            AddVisualCube(surface, "Plate", partMaterial, new Vector3(0f, 0f, -0.24f), new Vector3(0.98f, 0.1f, 0.46f));
+            return SavePrefab(root, $"{PrefabFolder}/Flap.prefab");
         }
 
         /// <summary>

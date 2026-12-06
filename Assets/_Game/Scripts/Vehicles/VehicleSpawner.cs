@@ -86,7 +86,7 @@ namespace SkyForge.Vehicles
                 machines.Add(machine);
                 if (machine.HasDriver) Driven = machine;
 
-                // Hand each thruster / hinge / motor in this machine to it, with its key bindings.
+                // Hand each thruster / propeller / wing / flap / hinge / motor in this machine to it, with its key bindings.
                 foreach (int group in members)
                 {
                     foreach (PlacedPart part in weld.Groups[group])
@@ -109,6 +109,15 @@ namespace SkyForge.Vehicles
                                 break;
                             case PartFunction.Wing:
                                 go.GetComponent<Wing>().Init(rb, part.Config.GetFloat(definition, "lift"));
+                                break;
+                            case PartFunction.Flap:
+                                var flap = go.GetComponent<Flap>();
+                                flap.Init(rb, part.Config.GetFloat(definition, "lift"), part.Config.GetFloat(definition, "angle"));
+                                flap.SetupControl(MachineCentre(members, bodies), machine.Forward,
+                                    part.Config.GetBool(definition, "pitch"), part.Config.GetBool(definition, "turn"),
+                                    part.Config.GetBool(definition, "invert"));
+                                machine.AddFlap(flap, part.Config.GetBinding(definition, "up"), part.Config.GetBinding(definition, "down"),
+                                    definition.DisplayName);
                                 break;
                         }
                     }
@@ -194,6 +203,9 @@ namespace SkyForge.Vehicles
                     case PartFunction.Wing:
                         go.AddComponent<Wing>();
                         break;
+                    case PartFunction.Flap:
+                        go.AddComponent<Flap>();
+                        break;
                 }
             }
 
@@ -263,6 +275,20 @@ namespace SkyForge.Vehicles
             return actuator;
         }
 
+        /// <summary>The balance point (centre of mass) of all the bodies of one machine, in world space.</summary>
+        private static Vector3 MachineCentre(List<int> members, List<Body> bodies)
+        {
+            float totalMass = 0f;
+            Vector3 weighted = Vector3.zero;
+            foreach (int group in members)
+            {
+                Rigidbody rb = bodies[group].Rigidbody;
+                totalMass += rb.mass;
+                weighted += rb.worldCenterOfMass * rb.mass;
+            }
+            return weighted / totalMass;
+        }
+
         private Machine CreateMachine(List<int> members, List<Body> bodies, WeldResult weld, int driverSeatId,
             Dictionary<int, GameObject> partObjects, BuildModel model, string name)
         {
@@ -277,16 +303,13 @@ namespace SkyForge.Vehicles
 
             // Whole-machine numbers: total mass, balance point, number of wheels.
             float totalMass = 0f;
-            Vector3 weightedCentre = Vector3.zero;
             int wheelCount = 0;
             foreach (int group in members)
             {
-                Rigidbody rb = bodies[group].Rigidbody;
-                totalMass += rb.mass;
-                weightedCentre += rb.worldCenterOfMass * rb.mass;
+                totalMass += bodies[group].Rigidbody.mass;
                 wheelCount += bodies[group].Root.GetComponentsInChildren<RaycastWheel>().Length;
             }
-            Vector3 centre = weightedCentre / totalMass;
+            Vector3 centre = MachineCentre(members, bodies);
             float wheelMassShare = wheelCount > 0 ? totalMass / wheelCount : totalMass;
             Vector3 forward = seat != null ? seat.forward : Vector3.forward;
 

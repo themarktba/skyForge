@@ -10,7 +10,7 @@ namespace SkyForge.Vehicles
     ///
     /// If the machine has the driver's seat, this reads all of its controls:
     ///   - the Drive keys (W/S, A/D, Space) for every wheel on every body,
-    ///   - each thruster's / propeller's / hinge's / motor's own keys, as set with the Configure tool,
+    ///   - each thruster's / propeller's / hinge's / motor's / flap's own keys, as set with the Configure tool,
     ///   - R to flip the whole machine upright.
     /// Parts that aren't connected to the seat can't be controlled.
     /// </summary>
@@ -25,6 +25,8 @@ namespace SkyForge.Vehicles
             new List<(JointActuator, InputAction, InputAction)>();
         private readonly List<(Propeller propeller, InputAction forward, InputAction reverse)> propellers =
             new List<(Propeller, InputAction, InputAction)>();
+        private readonly List<(Flap flap, InputAction noseUp, InputAction noseDown)> flaps =
+            new List<(Flap, InputAction, InputAction)>();
         private readonly List<InputAction> ownedActions = new List<InputAction>();
         private readonly List<string> keyHints = new List<string>();
 
@@ -43,6 +45,7 @@ namespace SkyForge.Vehicles
         public int ThrusterCount => thrusters.Count;
         public int ActuatorCount => actuators.Count;
         public int PropellerCount => propellers.Count;
+        public int FlapCount => flaps.Count;
 
         public Vector3 Forward => seatBody != null ? seatBody.Forward : Vector3.forward;
         public float ForwardSpeed => seatBody != null ? seatBody.ForwardSpeed : 0f;
@@ -84,6 +87,14 @@ namespace SkyForge.Vehicles
         {
             propellers.Add((propeller, HasDriver ? CreateKey(forwardBinding) : null, HasDriver ? CreateKey(reverseBinding) : null));
             if (HasDriver) AddHint($"{label}: {KeyName(forwardBinding)} / {KeyName(reverseBinding)}");
+        }
+
+        public void AddFlap(Flap flap, string noseUpBinding, string noseDownBinding, string label)
+        {
+            flaps.Add((flap, HasDriver ? CreateKey(noseUpBinding) : null, HasDriver ? CreateKey(noseDownBinding) : null));
+            if (!HasDriver) return;
+            if (flap.PitchSign != 0f) AddHint($"{label} nose up / down: {KeyName(noseUpBinding)} / {KeyName(noseDownBinding)}");
+            if (flap.TurnSign != 0f) AddHint($"{label} turn: A / D");
         }
 
         private void AddHint(string hint)
@@ -148,6 +159,12 @@ namespace SkyForge.Vehicles
             foreach (var (propeller, forwardKey, reverseKey) in propellers)
             {
                 propeller.Input = (forwardKey != null && forwardKey.IsPressed() ? 1f : 0f) - (reverseKey != null && reverseKey.IsPressed() ? 1f : 0f);
+            }
+
+            foreach (var (flap, noseUp, noseDown) in flaps)
+            {
+                flap.Pitch = (noseUp != null && noseUp.IsPressed() ? 1f : 0f) - (noseDown != null && noseDown.IsPressed() ? 1f : 0f);
+                flap.Turn = -steer; // A (steer -1) = turn left
             }
 
             if (resetAction.WasPressedThisFrame()) FlipUpright();
