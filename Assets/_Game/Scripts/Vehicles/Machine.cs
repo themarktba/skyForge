@@ -10,7 +10,7 @@ namespace SkyForge.Vehicles
     ///
     /// If the machine has the driver's seat, this reads all of its controls:
     ///   - the Drive keys (W/S, A/D, Space) for every wheel on every body,
-    ///   - each thruster's / hinge's / motor's own keys, as set with the Configure tool,
+    ///   - each thruster's / propeller's / hinge's / motor's own keys, as set with the Configure tool,
     ///   - R to flip the whole machine upright.
     /// Parts that aren't connected to the seat can't be controlled.
     /// </summary>
@@ -23,6 +23,8 @@ namespace SkyForge.Vehicles
         private readonly List<(Thruster thruster, InputAction key)> thrusters = new List<(Thruster, InputAction)>();
         private readonly List<(JointActuator actuator, InputAction plus, InputAction minus)> actuators =
             new List<(JointActuator, InputAction, InputAction)>();
+        private readonly List<(Propeller propeller, InputAction forward, InputAction reverse)> propellers =
+            new List<(Propeller, InputAction, InputAction)>();
         private readonly List<InputAction> ownedActions = new List<InputAction>();
         private readonly List<string> keyHints = new List<string>();
 
@@ -40,6 +42,7 @@ namespace SkyForge.Vehicles
         public IReadOnlyList<VehicleController> Bodies => bodies;
         public int ThrusterCount => thrusters.Count;
         public int ActuatorCount => actuators.Count;
+        public int PropellerCount => propellers.Count;
 
         public Vector3 Forward => seatBody != null ? seatBody.Forward : Vector3.forward;
         public float ForwardSpeed => seatBody != null ? seatBody.ForwardSpeed : 0f;
@@ -75,6 +78,12 @@ namespace SkyForge.Vehicles
         {
             actuators.Add((actuator, HasDriver ? CreateKey(plusBinding) : null, HasDriver ? CreateKey(minusBinding) : null));
             if (HasDriver) AddHint($"{label}: {KeyName(plusBinding)} / {KeyName(minusBinding)}");
+        }
+
+        public void AddPropeller(Propeller propeller, string forwardBinding, string reverseBinding, string label)
+        {
+            propellers.Add((propeller, HasDriver ? CreateKey(forwardBinding) : null, HasDriver ? CreateKey(reverseBinding) : null));
+            if (HasDriver) AddHint($"{label}: {KeyName(forwardBinding)} / {KeyName(reverseBinding)}");
         }
 
         private void AddHint(string hint)
@@ -132,7 +141,13 @@ namespace SkyForge.Vehicles
             foreach (var (actuator, plus, minus) in actuators)
             {
                 float input = (plus != null && plus.IsPressed() ? 1f : 0f) - (minus != null && minus.IsPressed() ? 1f : 0f);
-                actuator.Input = input;
+                if (actuator.FollowSteering) input += steer; // rudders and steered axles
+                actuator.Input = Mathf.Clamp(input, -1f, 1f);
+            }
+
+            foreach (var (propeller, forwardKey, reverseKey) in propellers)
+            {
+                propeller.Input = (forwardKey != null && forwardKey.IsPressed() ? 1f : 0f) - (reverseKey != null && reverseKey.IsPressed() ? 1f : 0f);
             }
 
             if (resetAction.WasPressedThisFrame()) FlipUpright();

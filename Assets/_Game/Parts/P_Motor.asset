@@ -17,6 +17,7 @@ MonoBehaviour:
   category: 2
   prefab: {fileID: 8576741718750849878, guid: e0a76db7653fd3744bc38e28816a65f6, type: 3}
   mass: 12
+  buoyancy: 8
   size: {x: 1, y: 1, z: 1}
   isPowered: 1
   function: 5

@@ -22,6 +22,9 @@ namespace SkyForge.Parts
         [Tooltip("Mass in kg (the vehicle's total mass and balance come from this).")]
         [SerializeField] private float mass = 10f;
 
+        [Tooltip("Lift in water, in kg, when fully under the surface. More than the mass = it floats.")]
+        [SerializeField] private float buoyancy = 8f;
+
         [Tooltip("How many grid cells the part fills, before rotation. Extends from the first cell towards +X/+Y/+Z.")]
         [SerializeField] private Vector3Int size = Vector3Int.one;
 
@@ -42,6 +45,7 @@ namespace SkyForge.Parts
         public PartCategory Category => category;
         public GameObject Prefab => prefab;
         public float Mass => mass;
+        public float Buoyancy => buoyancy;
         public Vector3Int Size => Vector3Int.Max(size, Vector3Int.one);
         public bool IsPowered => isPowered;
         public PartFunction Function => function;
@@ -66,6 +70,9 @@ namespace SkyForge.Parts
             isPowered = powered;
             function = newFunction;
         }
+
+        /// <summary>Used by the editor asset generator and unit tests.</summary>
+        internal void SetBuoyancy(float kilograms) => buoyancy = Mathf.Max(0f, kilograms);
 
         /// <summary>Used by the editor asset generator and unit tests.</summary>
         internal void SetControls(IEnumerable<PartSettingDefinition> newSettings, IEnumerable<PartKeyDefinition> newKeys)

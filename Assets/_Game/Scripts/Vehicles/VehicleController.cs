@@ -82,15 +82,21 @@ namespace SkyForge.Vehicles
             float maxSteer = Mathf.Lerp(MaxSteer, HighSpeedSteer, speedFraction);
             steer = Mathf.MoveTowards(steer, steerInput * maxSteer, SteerSpeed * dt);
 
+            // Front wheels steer. Rear wheels only steer (the other way, like a forklift) when there are
+            // no front wheels at all. Switching steering off on a wheel (Configure tool) keeps it straight.
             bool anyFrontWheels = false;
             foreach (RaycastWheel wheel in wheels) anyFrontWheels |= wheel.ForwardOffset > 0.25f;
 
             foreach (RaycastWheel wheel in wheels)
             {
-                // Front wheels steer. If every wheel is at the back, they steer the other way (like a forklift).
-                float steerFactor = anyFrontWheels
-                    ? (wheel.ForwardOffset > 0.25f ? 1f : 0f)
-                    : (wheel.ForwardOffset < -0.25f ? -1f : 0f);
+                float steerFactor = 0f;
+                if (wheel.SteeringEnabled)
+                {
+                    steerFactor = anyFrontWheels
+                        ? (wheel.ForwardOffset > 0.25f ? 1f : 0f)
+                        : (wheel.ForwardOffset < -0.25f ? -1f : 0f);
+                    if (wheel.ReverseSteering) steerFactor = -steerFactor;
+                }
 
                 wheel.Throttle = drive;
                 wheel.Brake = wheelBrake;

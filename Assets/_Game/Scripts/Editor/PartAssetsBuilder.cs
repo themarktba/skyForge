@@ -61,6 +61,15 @@ namespace SkyForge.EditorTools
                 function: PartFunction.Seat);
             PartDefinition wheel = EnsureDefinition("P_Wheel", "wheel", "Wheel", PartCategory.Movement, wheelPrefab, 10f,
                 powered: true, function: PartFunction.Wheel);
+            wheel.SetControls(
+                new[]
+                {
+                    PartSettingDefinition.Toggle("steer", "Steering", true),
+                    PartSettingDefinition.Toggle("invert", "Reverse steering", false),
+                    PartSettingDefinition.Toggle("drive", "Motor", true),
+                },
+                new PartKeyDefinition[0]);
+            EditorUtility.SetDirty(wheel);
 
             Material metal = EnsureMetalMaterial();
             GameObject thrusterPrefab = CreateThrusterPrefab(partMaterial, metal, EnsureFlameMaterial());
@@ -82,6 +91,7 @@ namespace SkyForge.EditorTools
                     new PartSettingDefinition("limit", "Max angle", 90f, 15f, 180f, 15f, "°"),
                     new PartSettingDefinition("strength", "Strength", 1f, 0.25f, 4f, 0.25f, "x"),
                     PartSettingDefinition.Toggle("centre", "Return to centre", true),
+                    PartSettingDefinition.Toggle("steer", "Follow steering (A/D)", false),
                 },
                 new[]
                 {
@@ -105,8 +115,44 @@ namespace SkyForge.EditorTools
 
             foreach (PartDefinition d in new[] { thruster, hinge, motor }) EditorUtility.SetDirty(d);
 
+            // ---- Milestone 6: air and water ----
+            GameObject wingPrefab = CreateWingPrefab(partMaterial, metal);
+            GameObject propellerPrefab = CreatePropellerPrefab(partMaterial, metal);
+            GameObject floatPrefab = CreateFloatPrefab(partMaterial, metal);
+
+            PartDefinition wing = EnsureDefinition("P_Wing", "wing", "Wing", PartCategory.Aero, wingPrefab, 3f,
+                function: PartFunction.Wing);
+            wing.SetControls(new[] { new PartSettingDefinition("lift", "Lift", 1f, 0.25f, 3f, 0.25f, "x") }, new PartKeyDefinition[0]);
+
+            PartDefinition propeller = EnsureDefinition("P_Propeller", "propeller", "Propeller", PartCategory.Aero, propellerPrefab, 6f,
+                powered: true, function: PartFunction.Propeller);
+            propeller.SetControls(
+                new[] { new PartSettingDefinition("power", "Power", 1500f, 100f, 8000f, 100f, " N") },
+                new[]
+                {
+                    // Same keys as driving, so planes and boats "just work" with W / S.
+                    new PartKeyDefinition("forward", "Forward", "<Keyboard>/w"),
+                    new PartKeyDefinition("reverse", "Reverse", "<Keyboard>/s"),
+                });
+
+            PartDefinition floatBlock = EnsureDefinition("P_Float", "float", "Float", PartCategory.Water, floatPrefab, 4f);
+
+            // Buoyancy = kg each part holds up when fully under water (more than its mass = it floats).
+            block.SetBuoyancy(8f);
+            wedge.SetBuoyancy(4f);
+            seat.SetBuoyancy(12f);
+            wheel.SetBuoyancy(12f);
+            thruster.SetBuoyancy(5f);
+            hinge.SetBuoyancy(6f);
+            motor.SetBuoyancy(8f);
+            wing.SetBuoyancy(4f);
+            propeller.SetBuoyancy(4f);
+            floatBlock.SetBuoyancy(60f);
+            foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, propeller, floatBlock })
+                EditorUtility.SetDirty(d);
+
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
-            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor });
+            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, propeller, floatBlock });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -511,6 +557,77 @@ namespace SkyForge.EditorTools
             AddVisualCube(moving, "Stripe", metal, new Vector3(0f, 0.505f, 0.2f), new Vector3(0.14f, 0.02f, 0.46f))
                 .AddComponent<UnpaintedRenderer>();
             return SavePrefab(root, $"{PrefabFolder}/Motor.prefab");
+        }
+
+        /// <summary>
+        /// Wing: a thin painted plate (0.2 thick) filling the cell's width and depth, with a rounded metal
+        /// front edge at +Z so you can see which way it faces. Its flat side (local Y) gives the lift.
+        /// </summary>
+        private static GameObject CreateWingPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Wing");
+            var collider = root.AddComponent<BoxCollider>();
+            collider.size = new Vector3(1f, 0.2f, 1f);
+            AddVisualCube(root.transform, "Plate", partMaterial, new Vector3(0f, 0f, -0.05f), new Vector3(1f, 0.16f, 0.9f));
+            AddVisualCylinder(root.transform, "LeadingEdge", metal, new Vector3(0f, 0f, 0.42f), Quaternion.Euler(0f, 0f, 90f),
+                new Vector3(0.16f, 0.5f, 0.16f), unpainted: true);
+            return SavePrefab(root, $"{PrefabFolder}/Wing.prefab");
+        }
+
+        /// <summary>
+        /// Propeller: a painted motor body with a metal nose and two blades at the front (+Z).
+        /// The "Blades" child spins around Z while it pushes.
+        /// </summary>
+        private static GameObject CreatePropellerPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Propeller");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCylinder(root.transform, "Body", partMaterial, new Vector3(0f, 0f, -0.15f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.55f, 0.35f, 0.55f), unpainted: false);
+
+            var blades = new GameObject("Blades").transform;
+            blades.SetParent(root.transform, false);
+            blades.localPosition = new Vector3(0f, 0f, 0.32f);
+            AddVisualCylinder(blades, "Nose", metal, new Vector3(0f, 0f, 0.06f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.24f, 0.08f, 0.24f), unpainted: true);
+            // Two blades, each slightly twisted like a real propeller.
+            AddVisualCube(blades, "BladeA", metal, Vector3.zero, new Vector3(0.96f, 0.14f, 0.04f))
+                .transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            AddVisualCube(blades, "BladeB", metal, Vector3.zero, new Vector3(0.14f, 0.96f, 0.04f))
+                .transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            foreach (Renderer r in blades.GetComponentsInChildren<Renderer>())
+                if (r.GetComponent<UnpaintedRenderer>() == null) r.gameObject.AddComponent<UnpaintedRenderer>();
+            return SavePrefab(root, $"{PrefabFolder}/Propeller.prefab");
+        }
+
+        /// <summary>Float: a painted buoy block with two metal straps. Light, and lifts a lot in water.</summary>
+        private static GameObject CreateFloatPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Float");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Body", partMaterial, Vector3.zero, new Vector3(0.96f, 0.96f, 0.96f));
+            AddVisualCube(root.transform, "StrapA", metal, new Vector3(0f, 0f, 0.25f), new Vector3(1f, 1f, 0.08f))
+                .AddComponent<UnpaintedRenderer>();
+            AddVisualCube(root.transform, "StrapB", metal, new Vector3(0f, 0f, -0.25f), new Vector3(1f, 1f, 0.08f))
+                .AddComponent<UnpaintedRenderer>();
+            return SavePrefab(root, $"{PrefabFolder}/Float.prefab");
+        }
+
+        /// <summary>Sets up a URP Lit material as see-through (alpha blended), like its inspector would.</summary>
+        public static void MakeTransparent(Material material)
+        {
+            material.SetFloat("_Surface", 1f); // 0 = opaque, 1 = transparent
+            material.SetFloat("_Blend", 0f);   // alpha blending
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.SetShaderPassEnabled("DepthOnly", false);
+            material.SetShaderPassEnabled("ShadowCaster", false);
         }
 
         private static GameObject AddVisualCylinder(Transform parent, string name, Material material, Vector3 position,

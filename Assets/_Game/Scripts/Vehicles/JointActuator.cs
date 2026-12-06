@@ -15,6 +15,8 @@ namespace SkyForge.Vehicles
 
         /// <summary>-1..1 from the part's two keys.</summary>
         public float Input { get; set; }
+        /// <summary>Hinge setting: also turns with the steering keys (A/D), e.g. for a rudder.</summary>
+        public bool FollowSteering { get; set; }
         public Kind Type { get; private set; }
         public HingeJoint Joint { get; private set; }
         /// <summary>Hinge: the angle it is trying to reach, in degrees.</summary>

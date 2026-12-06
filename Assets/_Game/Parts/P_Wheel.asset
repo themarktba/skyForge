@@ -17,8 +17,33 @@ MonoBehaviour:
   category: 2
   prefab: {fileID: 3300279115255124147, guid: 33e186977b0d7e943ab829198a58a04e, type: 3}
   mass: 10
+  buoyancy: 12
   size: {x: 1, y: 1, z: 1}
   isPowered: 1
   function: 2
-  settings: []
+  settings:
+  - key: steer
+    label: Steering
+    defaultValue: 1
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
+  - key: invert
+    label: Reverse steering
+    defaultValue: 0
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
+  - key: drive
+    label: Motor
+    defaultValue: 1
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
   keys: []

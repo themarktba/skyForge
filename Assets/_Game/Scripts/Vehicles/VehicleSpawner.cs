@@ -91,10 +91,26 @@ namespace SkyForge.Vehicles
                 {
                     foreach (PlacedPart part in weld.Groups[group])
                     {
-                        if (!catalog.TryGet(part.PartId, out PartDefinition definition) || definition.Function != PartFunction.Thruster) continue;
-                        var thruster = partObjects[part.Id].GetComponent<Thruster>();
-                        thruster.Init(bodies[group].Rigidbody, part.Config.GetFloat(definition, "power"));
-                        machine.AddThruster(thruster, part.Config.GetBinding(definition, "thrust"), definition.DisplayName);
+                        if (!catalog.TryGet(part.PartId, out PartDefinition definition)) continue;
+                        Rigidbody rb = bodies[group].Rigidbody;
+                        GameObject go = partObjects[part.Id];
+                        switch (definition.Function)
+                        {
+                            case PartFunction.Thruster:
+                                var thruster = go.GetComponent<Thruster>();
+                                thruster.Init(rb, part.Config.GetFloat(definition, "power"));
+                                machine.AddThruster(thruster, part.Config.GetBinding(definition, "thrust"), definition.DisplayName);
+                                break;
+                            case PartFunction.Propeller:
+                                var propeller = go.GetComponent<Propeller>();
+                                propeller.Init(rb, part.Config.GetFloat(definition, "power"));
+                                machine.AddPropeller(propeller, part.Config.GetBinding(definition, "forward"),
+                                    part.Config.GetBinding(definition, "reverse"), definition.DisplayName);
+                                break;
+                            case PartFunction.Wing:
+                                go.GetComponent<Wing>().Init(rb, part.Config.GetFloat(definition, "lift"));
+                                break;
+                        }
                     }
                 }
                 foreach (var (actuator, part, definition) in actuatorParts)
@@ -164,10 +180,19 @@ namespace SkyForge.Vehicles
                         // A driving wheel touches the ground with its raycast, not with a collider.
                         // (Immediate, so the Rigidbody we add below never sees it.)
                         foreach (Collider c in go.GetComponentsInChildren<Collider>()) DestroyImmediate(c);
-                        go.AddComponent<RaycastWheel>();
+                        var wheel = go.AddComponent<RaycastWheel>();
+                        wheel.SteeringEnabled = part.Config.GetBool(definition, "steer");
+                        wheel.ReverseSteering = part.Config.GetBool(definition, "invert");
+                        wheel.MotorEnabled = part.Config.GetBool(definition, "drive");
                         break;
                     case PartFunction.Thruster:
                         go.AddComponent<Thruster>();
+                        break;
+                    case PartFunction.Propeller:
+                        go.AddComponent<Propeller>();
+                        break;
+                    case PartFunction.Wing:
+                        go.AddComponent<Wing>();
                         break;
                 }
             }
@@ -182,6 +207,16 @@ namespace SkyForge.Vehicles
             rb.angularDamping = 0.3f;
             rb.maxAngularVelocity = 50f; // Unity's default (7 rad/s) would cap fast motors
             rb.solverIterations = 12;    // joints between bodies stay tighter with more solver passes
+
+            // Floating: one sample per cell of every part, sharing the part's buoyancy.
+            var buoyancy = root.AddComponent<Buoyancy>();
+            var cells = new List<Vector3Int>();
+            foreach (PlacedPart part in parts)
+            {
+                if (!catalog.TryGet(part.PartId, out PartDefinition definition) || definition.Buoyancy <= 0f) continue;
+                BuildModel.GetCells(definition, part.Cell, part.Rotation, cells);
+                foreach (Vector3Int cell in cells) buoyancy.AddSample(BuildGrid.CellToWorld(cell), definition.Buoyancy / cells.Count);
+            }
 
             var controller = root.AddComponent<VehicleController>();
             allBodies.Add(controller);
@@ -223,6 +258,7 @@ namespace SkyForge.Vehicles
                 float stiffness = hingeStiffnessPerKg * attachedBody.Rigidbody.mass * config.GetFloat(definition, "strength");
                 actuator.InitHinge(joint, config.GetFloat(definition, "speed"), config.GetFloat(definition, "limit"),
                     config.GetBool(definition, "centre"), stiffness);
+                actuator.FollowSteering = config.GetBool(definition, "steer");
             }
             return actuator;
         }

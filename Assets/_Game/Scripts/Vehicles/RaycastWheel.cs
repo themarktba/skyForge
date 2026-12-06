@@ -39,6 +39,14 @@ namespace SkyForge.Vehicles
         /// <summary>Degrees around the vehicle's up axis.</summary>
         public float SteerAngle { get; set; }
 
+        // ---- Player settings (Configure tool) ----
+        /// <summary>Takes part in steering (front wheels steer; see VehicleController).</summary>
+        public bool SteeringEnabled { get; set; } = true;
+        /// <summary>Steers the opposite way.</summary>
+        public bool ReverseSteering { get; set; }
+        /// <summary>Gets engine power. Off = rolls freely (still brakes).</summary>
+        public bool MotorEnabled { get; set; } = true;
+
         /// <summary>False if the wheel was built lying flat (axle pointing up) and so can't roll.</summary>
         public bool CanRoll { get; private set; }
         public bool IsGrounded { get; private set; }
@@ -117,7 +125,8 @@ namespace SkyForge.Vehicles
             float sideForce = -sideSpeed * massShare / dt * sideGrip;
 
             // Forwards: engine, brakes, and a little rolling resistance so the car coasts to a stop.
-            float forwardForce = Throttle * maxDriveForce - forwardSpeed * massShare * 0.15f;
+            float engine = MotorEnabled ? Throttle * maxDriveForce : 0f;
+            float forwardForce = engine - forwardSpeed * massShare * 0.15f;
             if (Brake > 0f)
             {
                 // Never brake harder than what would stop the wheel this step (or it would roll backwards).
@@ -161,7 +170,7 @@ namespace SkyForge.Vehicles
         private void UpdateVisual(Vector3 centre, Vector3 up, float dt, bool freeSpin)
         {
             if (visual == null) return;
-            if (freeSpin) spinDegrees += Throttle * 720f * dt * driveSign; // spin in the air when revving
+            if (freeSpin && MotorEnabled) spinDegrees += Throttle * 720f * dt * driveSign; // spin in the air when revving
 
             Quaternion steer = Quaternion.AngleAxis(SteerAngle, up);
             visual.SetPositionAndRotation(centre, steer * transform.rotation * Quaternion.AngleAxis(spinDegrees, Vector3.right));

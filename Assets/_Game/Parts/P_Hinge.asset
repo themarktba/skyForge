@@ -17,6 +17,7 @@ MonoBehaviour:
   category: 2
   prefab: {fileID: 1541330982314100784, guid: bf5492789e514ac42a2a6dbfbb751221, type: 3}
   mass: 8
+  buoyancy: 6
   size: {x: 1, y: 1, z: 1}
   isPowered: 1
   function: 4
@@ -48,6 +49,14 @@ MonoBehaviour:
   - key: centre
     label: Return to centre
     defaultValue: 1
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
+  - key: steer
+    label: Follow steering (A/D)
+    defaultValue: 0
     min: 0
     max: 1
     step: 1

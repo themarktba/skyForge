@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Wing
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: wing
+  displayName: Wing
+  category: 3
+  prefab: {fileID: 5490252986377463581, guid: 66a1355055c042540a4def45ce30c0dd, type: 3}
+  mass: 3
+  buoyancy: 4
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 0
+  function: 6
+  settings:
+  - key: lift
+    label: Lift
+    defaultValue: 1
+    min: 0.25
+    max: 3
+    step: 0.25
+    isToggle: 0
+    unit: x
+  keys: []

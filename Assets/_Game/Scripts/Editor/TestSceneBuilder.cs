@@ -4,6 +4,7 @@ using SkyForge.Building;
 using SkyForge.Core;
 using SkyForge.Parts;
 using SkyForge.UI;
+using SkyForge.VehiclePhysics;
 using SkyForge.Vehicles;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -29,6 +30,15 @@ namespace SkyForge.EditorTools
         private const string ControlsPath = "Assets/_Game/Input/SkyForgeControls.inputactions";
 
         private const string SkyMaterialPath = "Assets/_Game/Materials/M_Sky.mat";
+        private const string WaterMaterialPath = "Assets/_Game/Materials/M_Water.mat";
+        private const string PoolMaterialPath = "Assets/_Game/Materials/M_PoolWall.mat";
+        private const string GroundMeshPath = "Assets/_Game/Materials/Ground.asset";
+
+        // The lake: a 100 x 100 m hole in the ground north of the build zone, 8 m deep,
+        // with a ramp from the build-zone side down to the lake floor.
+        private static readonly Rect LakeArea = new Rect(-50f, 70f, 100f, 100f); // x, z, width, depth
+        private const float LakeFloor = -8f;
+        private const float WaterSurface = -0.6f;
 
         // Sky haze colour, shared by the fog and the lower half of the skybox so the
         // distant ground fades seamlessly into the horizon.
@@ -51,8 +61,9 @@ namespace SkyForge.EditorTools
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             Texture2D grid = CreateOrLoadGridTexture();
+            // Ground UVs are in world units (see CreateGroundMesh), so one tile = one metre.
             Material groundMat = CreateOrUpdateMaterial(GroundMaterialPath, grid,
-                new Color(0.78f, 0.80f, 0.76f), GroundSize);
+                new Color(0.78f, 0.80f, 0.76f), 1f);
             Material zoneMat = CreateOrUpdateMaterial(BuildZoneMaterialPath, grid,
                 new Color(0.55f, 0.75f, 0.95f), BuildZoneSize);
 
@@ -66,6 +77,7 @@ namespace SkyForge.EditorTools
 
             SetupLighting();
             CreateGround(groundMat);
+            CreateLake();
             BuildZone zone = CreateBuildZone(zoneMat);
             Camera camera = CreateCamera();
             CreateBuildSystem(catalog, zone, camera);
@@ -165,14 +177,152 @@ namespace SkyForge.EditorTools
             RenderSettings.fogEndDistance = 450f;
         }
 
+        /// <summary>
+        /// The ground is one flat mesh, 1000 x 1000 m, with a rectangular hole where the lake is.
+        /// It is built from four rectangles around the hole, and its UVs are the world X/Z position,
+        /// so the grid texture shows exactly one tile per metre (one build cell) everywhere.
+        /// </summary>
         private static void CreateGround(Material material)
         {
-            // Unity's plane is 10x10 units, so scale it up to GroundSize.
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.localScale = new Vector3(GroundSize / 10f, 1f, GroundSize / 10f);
-            ground.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var ground = new GameObject("Ground");
+            Mesh mesh = CreateGroundMesh();
+            ground.AddComponent<MeshFilter>().sharedMesh = mesh;
+            ground.AddComponent<MeshRenderer>().sharedMaterial = material;
+            ground.AddComponent<MeshCollider>().sharedMesh = mesh;
             ground.isStatic = true;
+        }
+
+        private static Mesh CreateGroundMesh()
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(GroundMeshPath);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "Ground" };
+                AssetDatabase.CreateAsset(mesh, GroundMeshPath);
+            }
+            mesh.Clear();
+
+            float h = GroundSize / 2f;
+            Rect lake = LakeArea;
+            // (minX, minZ, maxX, maxZ) of the four pieces around the hole.
+            var pieces = new[]
+            {
+                new Vector4(-h, -h, h, lake.yMin),            // south of the lake (the build zone is here)
+                new Vector4(-h, lake.yMax, h, h),             // north
+                new Vector4(-h, lake.yMin, lake.xMin, lake.yMax), // west
+                new Vector4(lake.xMax, lake.yMin, h, lake.yMax),  // east
+            };
+
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var triangles = new System.Collections.Generic.List<int>();
+            // Physics prefers small triangles, so each piece is cut into tiles of at most 100 m.
+            const float maxTile = 100f;
+            foreach (Vector4 p in pieces)
+            {
+                int tilesX = Mathf.CeilToInt((p.z - p.x) / maxTile);
+                int tilesZ = Mathf.CeilToInt((p.w - p.y) / maxTile);
+                for (int tx = 0; tx < tilesX; tx++)
+                for (int tz = 0; tz < tilesZ; tz++)
+                {
+                    float x0 = Mathf.Lerp(p.x, p.z, (float)tx / tilesX), x1 = Mathf.Lerp(p.x, p.z, (float)(tx + 1) / tilesX);
+                    float z0 = Mathf.Lerp(p.y, p.w, (float)tz / tilesZ), z1 = Mathf.Lerp(p.y, p.w, (float)(tz + 1) / tilesZ);
+                    int i = vertices.Count;
+                    vertices.Add(new Vector3(x0, 0f, z0));
+                    vertices.Add(new Vector3(x0, 0f, z1));
+                    vertices.Add(new Vector3(x1, 0f, z1));
+                    vertices.Add(new Vector3(x1, 0f, z0));
+                    foreach (Vector3 v in vertices.GetRange(i, 4)) uvs.Add(new Vector2(v.x, v.z));
+                    triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 }); // clockwise from above = facing up
+                }
+            }
+
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        /// <summary>Lake floor, walls, a ramp in from the south, and the water itself.</summary>
+        private static void CreateLake()
+        {
+            Rect lake = LakeArea;
+            float depth = -LakeFloor;
+            Material wallMaterial = CreateOrUpdatePlainMaterial(PoolMaterialPath, new Color(0.72f, 0.66f, 0.52f));
+            var root = new GameObject("Lake");
+
+            Vector3 centre = new Vector3(lake.center.x, 0f, lake.center.y);
+            AddBox(root, "Floor", wallMaterial, centre + Vector3.up * (LakeFloor - 0.5f), new Vector3(lake.width, 1f, lake.height));
+            AddBox(root, "WallSouth", wallMaterial, new Vector3(centre.x, LakeFloor / 2f, lake.yMin - 0.5f), new Vector3(lake.width + 2f, depth, 1f));
+            AddBox(root, "WallNorth", wallMaterial, new Vector3(centre.x, LakeFloor / 2f, lake.yMax + 0.5f), new Vector3(lake.width + 2f, depth, 1f));
+            AddBox(root, "WallWest", wallMaterial, new Vector3(lake.xMin - 0.5f, LakeFloor / 2f, centre.z), new Vector3(1f, depth, lake.height));
+            AddBox(root, "WallEast", wallMaterial, new Vector3(lake.xMax + 0.5f, LakeFloor / 2f, centre.z), new Vector3(1f, depth, lake.height));
+
+            // Ramp: from the lake's south edge (ground level) down to the floor, 20 m further north.
+            const float rampRun = 20f, rampWidth = 12f;
+            float angle = Mathf.Atan2(depth, rampRun) * Mathf.Rad2Deg;
+            float length = Mathf.Sqrt(rampRun * rampRun + depth * depth);
+            Quaternion tilt = Quaternion.Euler(angle, 0f, 0f); // positive X rotation tips the far (+Z) end down
+            Vector3 middleOfTop = new Vector3(centre.x, LakeFloor / 2f, lake.yMin + rampRun / 2f);
+            GameObject ramp = AddBox(root, "Ramp", wallMaterial, middleOfTop - tilt * Vector3.up * 0.5f, new Vector3(rampWidth, 1f, length));
+            ramp.transform.rotation = tilt;
+
+            // Water: a see-through surface plus the WaterVolume that makes things float.
+            GameObject water = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            water.name = "Water";
+            Object.DestroyImmediate(water.GetComponent<Collider>()); // you sink in; buoyancy pushes you up
+            water.transform.SetParent(root.transform, false);
+            water.transform.SetPositionAndRotation(new Vector3(centre.x, WaterSurface, centre.z), Quaternion.Euler(90f, 0f, 0f));
+            water.transform.localScale = new Vector3(lake.width, lake.height, 1f);
+            var renderer = water.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = CreateOrUpdateWaterMaterial();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            water.AddComponent<WaterVolume>().Configure(new Vector2(lake.width, lake.height), depth + WaterSurface + 0.5f);
+        }
+
+        private static GameObject AddBox(GameObject parent, string name, Material material, Vector3 position, Vector3 size)
+        {
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = name;
+            box.transform.SetParent(parent.transform, false);
+            box.transform.position = position;
+            box.transform.localScale = size;
+            box.GetComponent<MeshRenderer>().sharedMaterial = material;
+            box.isStatic = true;
+            return box;
+        }
+
+        private static Material CreateOrUpdatePlainMaterial(string path, Color color)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.1f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Material CreateOrUpdateWaterMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPath);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, WaterMaterialPath);
+            }
+            PartAssetsBuilder.MakeTransparent(material);
+            material.SetColor("_BaseColor", new Color(0.18f, 0.45f, 0.62f, 0.72f));
+            material.SetFloat("_Smoothness", 0.92f);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static BuildZone CreateBuildZone(Material material)

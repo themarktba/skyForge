@@ -13,5 +13,7 @@ namespace SkyForge.Parts
         Thruster = 3, // pushes towards its local +Z while its key is held
         Hinge = 4,    // the part on its top face (+Y) swings around the hinge's local X axis
         Motor = 5,    // the part on its top face (+Y) spins around the motor's local Y axis
+        Wing = 6,     // a flat plate: pushes back against air (or water) moving through its local Y
+        Propeller = 7, // pushes towards its local +Z while its keys are held
     }
 }
