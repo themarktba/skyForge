@@ -1,0 +1,14 @@
+namespace SkyForge.Parts
+{
+    /// <summary>
+    /// What a part *does* when the build comes alive in Drive mode.
+    /// Most parts are plain structure; special parts get a behaviour added when the vehicle is spawned.
+    /// New values must be added at the end (the number is stored in the part asset).
+    /// </summary>
+    public enum PartFunction
+    {
+        None = 0,
+        Seat = 1,   // the driver's seat: its forward (+Z) is the vehicle's forward
+        Wheel = 2,  // rolls around its local X axis (the axle)
+    }
+}

@@ -46,12 +46,18 @@ namespace SkyForge.EditorTools
 
             GameObject blockPrefab = CreateBlockPrefab(partMaterial);
             GameObject wedgePrefab = CreateWedgePrefab(partMaterial, EnsureWedgeMesh());
+            GameObject seatPrefab = CreateSeatPrefab(partMaterial);
+            GameObject wheelPrefab = CreateWheelPrefab(partMaterial);
 
             PartDefinition block = EnsureDefinition("P_Block", "block", "Block", PartCategory.Structure, blockPrefab, 10f);
             PartDefinition wedge = EnsureDefinition("P_Wedge", "wedge", "Wedge", PartCategory.Structure, wedgePrefab, 5f);
+            PartDefinition seat = EnsureDefinition("P_Seat", "seat", "Seat", PartCategory.Control, seatPrefab, 15f,
+                function: PartFunction.Seat);
+            PartDefinition wheel = EnsureDefinition("P_Wheel", "wheel", "Wheel", PartCategory.Movement, wheelPrefab, 10f,
+                powered: true, function: PartFunction.Wheel);
 
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
-            catalog.SetParts(new[] { block, wedge });
+            catalog.SetParts(new[] { block, wedge, seat, wheel });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -145,6 +151,60 @@ namespace SkyForge.EditorTools
             return SavePrefab(go, $"{PrefabFolder}/Wedge.prefab");
         }
 
+        /// <summary>
+        /// Seat: a low cushion with a backrest at the back (-Z), so you sit facing +Z.
+        /// The vehicle drives in the direction the seat faces.
+        /// One full-cell box collider on the root keeps building and physics simple.
+        /// </summary>
+        private static GameObject CreateSeatPrefab(Material material)
+        {
+            var root = new GameObject("Seat");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Cushion", material, new Vector3(0f, -0.25f, 0f), new Vector3(1f, 0.5f, 1f));
+            AddVisualCube(root.transform, "Backrest", material, new Vector3(0f, 0.25f, -0.4f), new Vector3(1f, 0.5f, 0.2f));
+            AddVisualCube(root.transform, "ArmLeft", material, new Vector3(-0.45f, 0.08f, 0.05f), new Vector3(0.1f, 0.16f, 0.7f));
+            AddVisualCube(root.transform, "ArmRight", material, new Vector3(0.45f, 0.08f, 0.05f), new Vector3(0.1f, 0.16f, 0.7f));
+            return SavePrefab(root, $"{PrefabFolder}/Seat.prefab");
+        }
+
+        /// <summary>
+        /// Wheel: a tyre (cylinder) whose axle runs along X, plus a bar through it so you can see it spin.
+        /// Everything visible sits under "Visual"; in Drive mode the wheel code moves and spins that child.
+        /// The box collider is only used while building (the driving wheel uses a raycast instead).
+        /// </summary>
+        private static GameObject CreateWheelPrefab(Material material)
+        {
+            var root = new GameObject("Wheel");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+
+            // Unity's cylinder is 1 wide and 2 tall along Y. Turn it so Y points along X, and squash it to 0.8 wide.
+            GameObject tyre = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tyre.name = "Tyre";
+            Object.DestroyImmediate(tyre.GetComponent<Collider>());
+            tyre.transform.SetParent(visual, false);
+            tyre.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 0f, 90f));
+            tyre.transform.localScale = new Vector3(1f, 0.4f, 1f);
+            tyre.GetComponent<MeshRenderer>().sharedMaterial = material;
+
+            AddVisualCube(visual, "Spoke", material, Vector3.zero, new Vector3(0.86f, 0.7f, 0.14f));
+            return SavePrefab(root, $"{PrefabFolder}/Wheel.prefab");
+        }
+
+        /// <summary>A cube used only for looks (its collider is removed).</summary>
+        private static void AddVisualCube(Transform parent, string name, Material material, Vector3 position, Vector3 scale)
+        {
+            GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.name = name;
+            Object.DestroyImmediate(cube.GetComponent<Collider>());
+            cube.transform.SetParent(parent, false);
+            cube.transform.localPosition = position;
+            cube.transform.localScale = scale;
+            cube.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
         private static GameObject SavePrefab(GameObject instance, string path)
         {
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(instance, path);
@@ -215,10 +275,11 @@ namespace SkyForge.EditorTools
         // ---------- Definitions ----------
 
         private static PartDefinition EnsureDefinition(string assetName, string id, string displayName,
-            PartCategory category, GameObject prefab, float mass)
+            PartCategory category, GameObject prefab, float mass,
+            bool powered = false, PartFunction function = PartFunction.None)
         {
             var definition = LoadOrCreate<PartDefinition>($"{DefinitionFolder}/{assetName}.asset");
-            definition.Configure(id, displayName, category, prefab, mass, Vector3Int.one);
+            definition.Configure(id, displayName, category, prefab, mass, Vector3Int.one, powered, function);
             EditorUtility.SetDirty(definition);
             return definition;
         }

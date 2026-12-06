@@ -222,3 +222,35 @@ Button.confirming {
     background-color: rgb(170, 110, 30);
     border-color: rgb(255, 196, 110);
 }
+
+/* ---- Drive mode ---- */
+Button.accent {
+    background-color: rgb(168, 104, 24);
+}
+
+Button.accent:hover {
+    background-color: rgb(196, 124, 34);
+}
+
+.drive-bar {
+    top: 12px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.speed {
+    color: rgb(255, 196, 110);
+    font-size: 26px;
+    -unity-font-style: bold;
+    min-width: 130px;
+    -unity-text-align: middle-center;
+    margin: 0 10px;
+}
+
+.drive-keys {
+    color: rgb(170, 180, 192);
+    font-size: 16px;
+    margin-right: 8px;
+}

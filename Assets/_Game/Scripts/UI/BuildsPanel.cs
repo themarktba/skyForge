@@ -38,7 +38,7 @@ namespace SkyForge.UI
             var title = new Label("Builds");
             title.AddToClassList("panel-title");
             header.Add(title);
-            var close = new Button(Close) { text = "Close" };
+            var close = new Button(Close) { text = "Close", focusable = false };
             close.AddToClassList("small-button");
             header.Add(close);
             panel.Add(header);
@@ -50,11 +50,11 @@ namespace SkyForge.UI
             nameField.AddToClassList("name-field");
             saveRow.Add(nameField);
             Button save = null;
-            save = new Button(() => OnSave(save)) { text = "Save" };
+            save = new Button(() => OnSave(save)) { text = "Save", focusable = false };
             save.AddToClassList("small-button");
             saveRow.Add(save);
             Button newBuild = null;
-            newBuild = new Button(() => OnNew(newBuild)) { text = "New" };
+            newBuild = new Button(() => OnNew(newBuild)) { text = "New", focusable = false };
             newBuild.AddToClassList("small-button");
             saveRow.Add(newBuild);
             panel.Add(saveRow);
@@ -66,6 +66,14 @@ namespace SkyForge.UI
             list = new ScrollView();
             list.AddToClassList("build-list");
             panel.Add(list);
+
+            // The buttons can't take keyboard focus, so clicking anywhere else in the window
+            // hands the keyboard back from the name field to the game.
+            panel.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (!(evt.target is VisualElement target) || (target != nameField && !nameField.Contains(target)))
+                    nameField.Blur();
+            }, TrickleDown.TrickleDown);
         }
 
         public void Toggle()
@@ -111,12 +119,12 @@ namespace SkyForge.UI
 
                 string captured = name;
                 Button load = null;
-                load = new Button(() => OnLoad(captured, load)) { text = "Load" };
+                load = new Button(() => OnLoad(captured, load)) { text = "Load", focusable = false };
                 load.AddToClassList("small-button");
                 row.Add(load);
 
                 Button delete = null;
-                delete = new Button(() => OnDelete(captured, delete)) { text = "Delete" };
+                delete = new Button(() => OnDelete(captured, delete)) { text = "Delete", focusable = false };
                 delete.AddToClassList("small-button");
                 delete.AddToClassList("danger");
                 row.Add(delete);

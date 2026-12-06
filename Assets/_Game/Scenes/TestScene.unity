@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 1756957626}
+  m_Sun: {fileID: 1236589683}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &184643536
+--- !u!1 &360422847
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,10 +127,131 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 184643540}
-  - component: {fileID: 184643537}
-  - component: {fileID: 184643539}
-  - component: {fileID: 184643538}
+  - component: {fileID: 360422850}
+  - component: {fileID: 360422849}
+  - component: {fileID: 360422848}
+  m_Layer: 0
+  m_Name: BuildHUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &360422848
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 360422847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95cca15cc8886934d9c0d6810084e225, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.UI.BuildHud
+  controller: {fileID: 1860569535}
+  modes: {fileID: 474213279}
+  styleSheet: {fileID: 7433441132597879392, guid: 0267af272e48eb142b31e146d7c447e8, type: 3}
+--- !u!114 &360422849
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 360422847}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 5dc3a806127427b42bbf6a261543e220, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 0}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+--- !u!4 &360422850
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 360422847}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &474213278
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 474213280}
+  - component: {fileID: 474213279}
+  m_Layer: 0
+  m_Name: GameMode
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &474213279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 474213278}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27165a8e33a97c94f88cf8f6977dfc7b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Core.GameModeController
+  controls: {fileID: -944628639613478452, guid: e450dc2020167d847be5526670a9c51b, type: 3}
+  buildController: {fileID: 1860569535}
+  buildView: {fileID: 666499001}
+  spawner: {fileID: 2139482539}
+  orbitCamera: {fileID: 614852555}
+  driveCameraDistance: 14
+--- !u!4 &474213280
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 474213278}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &614852554
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 614852558}
+  - component: {fileID: 614852556}
+  - component: {fileID: 614852557}
+  - component: {fileID: 614852555}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -138,13 +259,46 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!20 &184643537
+--- !u!114 &614852555
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 614852554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf3d84932f1901b41abf427592f46a88, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Core.OrbitCamera
+  controls: {fileID: -944628639613478452, guid: e450dc2020167d847be5526670a9c51b, type: 3}
+  focusPoint: {x: 0, y: 0, z: 0}
+  startYaw: 45
+  startPitch: 35
+  startDistance: 40
+  mouseOrbitSpeed: 0.25
+  stickOrbitSpeed: 120
+  minPitch: 5
+  maxPitch: 85
+  minDistance: 3
+  maxDistance: 80
+  scrollZoomStep: 0.12
+  stickZoomSpeed: 1.5
+  mousePanSpeed: 0.0015
+  stickPanSpeed: 0.8
+  focusLimits:
+    m_Center: {x: 0, y: 10, z: 0}
+    m_Extent: {x: 100, y: 10, z: 100}
+  sharpness: 15
+  autoAlignDelay: 1.5
+  autoAlignSpeed: 120
+--- !u!20 &614852556
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 184643536}
+  m_GameObject: {fileID: 614852554}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 1
@@ -189,52 +343,21 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!114 &184643538
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 184643536}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cf3d84932f1901b41abf427592f46a88, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Core.OrbitCamera
-  controls: {fileID: -944628639613478452, guid: e450dc2020167d847be5526670a9c51b, type: 3}
-  focusPoint: {x: 0, y: 0, z: 0}
-  startYaw: 45
-  startPitch: 35
-  startDistance: 40
-  mouseOrbitSpeed: 0.25
-  stickOrbitSpeed: 120
-  minPitch: 5
-  maxPitch: 85
-  minDistance: 3
-  maxDistance: 80
-  scrollZoomStep: 0.12
-  stickZoomSpeed: 1.5
-  mousePanSpeed: 0.0015
-  stickPanSpeed: 0.8
-  focusLimits:
-    m_Center: {x: 0, y: 10, z: 0}
-    m_Extent: {x: 100, y: 10, z: 100}
-  sharpness: 15
---- !u!81 &184643539
+--- !u!81 &614852557
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 184643536}
+  m_GameObject: {fileID: 614852554}
   m_Enabled: 1
---- !u!4 &184643540
+--- !u!4 &614852558
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 184643536}
+  m_GameObject: {fileID: 614852554}
   serializedVersion: 2
   m_LocalRotation: {x: 0.2778159, y: 0.3649717, z: -0.115075134, w: 0.88111955}
   m_LocalPosition: {x: -23.169119, y: 22.943056, z: -23.169117}
@@ -243,7 +366,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &311312159
+--- !u!1 &666499000
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -251,60 +374,35 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 311312162}
-  - component: {fileID: 311312161}
-  - component: {fileID: 311312160}
+  - component: {fileID: 666499002}
+  - component: {fileID: 666499001}
   m_Layer: 0
-  m_Name: BuildHUD
+  m_Name: Build
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &311312160
+--- !u!114 &666499001
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 311312159}
+  m_GameObject: {fileID: 666499000}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 95cca15cc8886934d9c0d6810084e225, type: 3}
+  m_Script: {fileID: 11500000, guid: 92beb9033fc5a0e44a634c4311e4215b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: SkyForge.Game::SkyForge.UI.BuildHud
-  controller: {fileID: 1745316704}
-  styleSheet: {fileID: 7433441132597879392, guid: 0267af272e48eb142b31e146d7c447e8, type: 3}
---- !u!114 &311312161
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 311312159}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: 5dc3a806127427b42bbf6a261543e220, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 0}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1920
-  m_WorldSpaceHeight: 1080
-  m_PivotReferenceSize: 0
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
---- !u!4 &311312162
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.BuildView
+  catalog: {fileID: 11400000, guid: 1b0b99ab482755b428305e083b482f32, type: 2}
+--- !u!4 &666499002
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 311312159}
+  m_GameObject: {fileID: 666499000}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -313,7 +411,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &999951542
+--- !u!1 &717803149
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -321,9 +419,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 999951543}
-  - component: {fileID: 999951545}
-  - component: {fileID: 999951544}
+  - component: {fileID: 717803150}
+  - component: {fileID: 717803152}
+  - component: {fileID: 717803151}
   m_Layer: 0
   m_Name: ZoneFloor
   m_TagString: Untagged
@@ -331,28 +429,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
   m_IsActive: 1
---- !u!4 &999951543
+--- !u!4 &717803150
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 999951542}
+  m_GameObject: {fileID: 717803149}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0.02, z: 0}
   m_LocalScale: {x: 32, y: 32, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1754582890}
+  m_Father: {fileID: 1950188111}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &999951544
+--- !u!23 &717803151
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 999951542}
+  m_GameObject: {fileID: 717803149}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 1
@@ -395,15 +493,15 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &999951545
+--- !u!33 &717803152
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 999951542}
+  m_GameObject: {fileID: 717803149}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1029560921
+--- !u!1 &1118103643
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -411,127 +509,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1029560923}
-  - component: {fileID: 1029560922}
-  m_Layer: 0
-  m_Name: Build
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1029560922
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1029560921}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 92beb9033fc5a0e44a634c4311e4215b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.BuildView
-  catalog: {fileID: 11400000, guid: 1b0b99ab482755b428305e083b482f32, type: 2}
---- !u!4 &1029560923
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1029560921}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1745316703
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1745316706}
-  - component: {fileID: 1745316705}
-  - component: {fileID: 1745316704}
-  m_Layer: 0
-  m_Name: BuildController
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1745316704
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1745316703}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4a89e20ce81b70b48b40ac18055046a1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.BuildController
-  controls: {fileID: -944628639613478452, guid: e450dc2020167d847be5526670a9c51b, type: 3}
-  catalog: {fileID: 11400000, guid: 1b0b99ab482755b428305e083b482f32, type: 2}
-  zone: {fileID: 1754582889}
-  view: {fileID: 1029560922}
-  ghost: {fileID: 1745316705}
-  viewCamera: {fileID: 184643537}
-  undoSteps: 100
-  maxReach: 500
-  startColor:
-    serializedVersion: 2
-    rgba: 4293322470
-  validColor: {r: 0.35, g: 1, b: 0.45, a: 0.45}
-  invalidColor: {r: 1, g: 0.25, b: 0.2, a: 0.45}
-  deleteColor: {r: 1, g: 0.15, b: 0.1, a: 0.55}
---- !u!114 &1745316705
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1745316703}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a1eee298fef34b34cafd88af4018ea0d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.GhostPreview
-  ghostMaterial: {fileID: 2100000, guid: f4442693c046eb941bd74a62ab8db7c4, type: 2}
---- !u!4 &1745316706
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1745316703}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1749456526
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1749456530}
-  - component: {fileID: 1749456529}
-  - component: {fileID: 1749456528}
-  - component: {fileID: 1749456527}
+  - component: {fileID: 1118103647}
+  - component: {fileID: 1118103646}
+  - component: {fileID: 1118103645}
+  - component: {fileID: 1118103644}
   m_Layer: 0
   m_Name: Ground
   m_TagString: Untagged
@@ -539,13 +520,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
   m_IsActive: 1
---- !u!23 &1749456527
+--- !u!23 &1118103644
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1749456526}
+  m_GameObject: {fileID: 1118103643}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -588,13 +569,13 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!64 &1749456528
+--- !u!64 &1118103645
 MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1749456526}
+  m_GameObject: {fileID: 1118103643}
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
@@ -610,21 +591,21 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
---- !u!33 &1749456529
+--- !u!33 &1118103646
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1749456526}
+  m_GameObject: {fileID: 1118103643}
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
---- !u!4 &1749456530
+--- !u!4 &1118103647
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1749456526}
+  m_GameObject: {fileID: 1118103643}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -633,7 +614,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1754582888
+--- !u!1 &1236589682
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -641,56 +622,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1754582890}
-  - component: {fileID: 1754582889}
-  m_Layer: 0
-  m_Name: BuildZone
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1754582889
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1754582888}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f2e0a432ef6579d4aad5ec1355c3b1ab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.BuildZone
-  sizeInCells: {x: 32, y: 32, z: 32}
-  maxPartsDesktop: 500
-  maxPartsMobile: 250
---- !u!4 &1754582890
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1754582888}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 999951543}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1756957625
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1756957627}
-  - component: {fileID: 1756957626}
+  - component: {fileID: 1236589684}
+  - component: {fileID: 1236589683}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -698,13 +631,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &1756957626
+--- !u!108 &1236589683
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1756957625}
+  m_GameObject: {fileID: 1236589682}
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
@@ -763,15 +696,181 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &1756957627
+--- !u!4 &1236589684
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1756957625}
+  m_GameObject: {fileID: 1236589682}
   serializedVersion: 2
   m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1860569534
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1860569537}
+  - component: {fileID: 1860569536}
+  - component: {fileID: 1860569535}
+  m_Layer: 0
+  m_Name: BuildController
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1860569535
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1860569534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a89e20ce81b70b48b40ac18055046a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.BuildController
+  controls: {fileID: -944628639613478452, guid: e450dc2020167d847be5526670a9c51b, type: 3}
+  catalog: {fileID: 11400000, guid: 1b0b99ab482755b428305e083b482f32, type: 2}
+  zone: {fileID: 1950188110}
+  view: {fileID: 666499001}
+  ghost: {fileID: 1860569536}
+  viewCamera: {fileID: 614852556}
+  undoSteps: 100
+  maxReach: 500
+  startColor:
+    serializedVersion: 2
+    rgba: 4293322470
+  validColor: {r: 0.35, g: 1, b: 0.45, a: 0.45}
+  invalidColor: {r: 1, g: 0.25, b: 0.2, a: 0.45}
+  deleteColor: {r: 1, g: 0.15, b: 0.1, a: 0.55}
+--- !u!114 &1860569536
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1860569534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1eee298fef34b34cafd88af4018ea0d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.GhostPreview
+  ghostMaterial: {fileID: 2100000, guid: f4442693c046eb941bd74a62ab8db7c4, type: 2}
+--- !u!4 &1860569537
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1860569534}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1950188109
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1950188111}
+  - component: {fileID: 1950188110}
+  m_Layer: 0
+  m_Name: BuildZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1950188110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1950188109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2e0a432ef6579d4aad5ec1355c3b1ab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Building.BuildZone
+  sizeInCells: {x: 32, y: 32, z: 32}
+  maxPartsDesktop: 500
+  maxPartsMobile: 250
+--- !u!4 &1950188111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1950188109}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 717803150}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2139482538
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2139482540}
+  - component: {fileID: 2139482539}
+  m_Layer: 0
+  m_Name: Vehicles
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2139482539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2139482538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c6f631031489ae4490873c12395badd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Vehicles.VehicleSpawner
+  controls: {fileID: -944628639613478452, guid: e450dc2020167d847be5526670a9c51b, type: 3}
+  spawnLift: 0.05
+--- !u!4 &2139482540
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2139482538}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -782,10 +881,12 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1756957627}
-  - {fileID: 1749456530}
-  - {fileID: 1754582890}
-  - {fileID: 184643540}
-  - {fileID: 1029560923}
-  - {fileID: 1745316706}
-  - {fileID: 311312162}
+  - {fileID: 1236589684}
+  - {fileID: 1118103647}
+  - {fileID: 1950188111}
+  - {fileID: 614852558}
+  - {fileID: 666499002}
+  - {fileID: 1860569537}
+  - {fileID: 2139482540}
+  - {fileID: 474213280}
+  - {fileID: 360422850}

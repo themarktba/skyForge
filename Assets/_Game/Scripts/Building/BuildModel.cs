@@ -23,6 +23,7 @@ namespace SkyForge.Building
         private int nextId = 1;
 
         public BuildRules Rules { get; }
+        public PartCatalog Catalog => catalog;
         public int Count => parts.Count;
         public IEnumerable<PlacedPart> Parts => parts.Values;
 

@@ -18,7 +18,7 @@ namespace SkyForge.Parts
         [Tooltip("Visual + collider. Pivot must be at the centre of the part's first cell.")]
         [SerializeField] private GameObject prefab;
 
-        [Tooltip("Mass in kg (used from Milestone 4).")]
+        [Tooltip("Mass in kg (the vehicle's total mass and balance come from this).")]
         [SerializeField] private float mass = 10f;
 
         [Tooltip("How many grid cells the part fills, before rotation. Extends from the first cell towards +X/+Y/+Z.")]
@@ -26,6 +26,9 @@ namespace SkyForge.Parts
 
         [Tooltip("Powered parts need key bindings (thrusters, hinges, wheels...).")]
         [SerializeField] private bool isPowered;
+
+        [Tooltip("What the part does in Drive mode (seat, wheel...). None = plain structure.")]
+        [SerializeField] private PartFunction function = PartFunction.None;
 
         // Attach points and configurable settings arrive with the parts that need them (Milestone 4/5).
 
@@ -36,10 +39,12 @@ namespace SkyForge.Parts
         public float Mass => mass;
         public Vector3Int Size => Vector3Int.Max(size, Vector3Int.one);
         public bool IsPowered => isPowered;
+        public PartFunction Function => function;
 
         /// <summary>Used by the editor asset generator and unit tests.</summary>
         internal void Configure(string newId, string newDisplayName, PartCategory newCategory,
-            GameObject newPrefab, float newMass, Vector3Int newSize, bool powered = false)
+            GameObject newPrefab, float newMass, Vector3Int newSize, bool powered = false,
+            PartFunction newFunction = PartFunction.None)
         {
             id = newId;
             displayName = newDisplayName;
@@ -48,6 +53,7 @@ namespace SkyForge.Parts
             mass = newMass;
             size = newSize;
             isPowered = powered;
+            function = newFunction;
         }
 
         private void OnValidate()

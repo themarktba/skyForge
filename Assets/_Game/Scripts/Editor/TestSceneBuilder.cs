@@ -4,6 +4,7 @@ using SkyForge.Building;
 using SkyForge.Core;
 using SkyForge.Parts;
 using SkyForge.UI;
+using SkyForge.Vehicles;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -75,7 +76,8 @@ namespace SkyForge.EditorTools
         }
 
         /// <summary>
-        /// Build mode objects: the parts container (BuildView), the controller + ghost, and the HUD.
+        /// Build mode objects: the parts container (BuildView), the controller + ghost, the vehicle spawner,
+        /// the Build/Drive mode switch, and the HUD.
         /// All references are wired up here so nothing needs dragging in the Inspector.
         /// </summary>
         private static void CreateBuildSystem(PartCatalog catalog, BuildZone zone, Camera camera)
@@ -94,12 +96,24 @@ namespace SkyForge.EditorTools
                 ("controls", controls), ("catalog", catalog), ("zone", zone),
                 ("view", view), ("ghost", ghost), ("viewCamera", camera));
 
+            // Drive mode: turns the build into vehicles and switches between the two modes.
+            var spawnerObject = new GameObject("Vehicles");
+            var spawner = spawnerObject.AddComponent<VehicleSpawner>();
+            SetReferences(spawner, ("controls", controls));
+
+            var modesObject = new GameObject("GameMode");
+            var modes = modesObject.AddComponent<GameModeController>();
+            SetReferences(modes,
+                ("controls", controls), ("buildController", controller), ("buildView", view),
+                ("spawner", spawner), ("orbitCamera", camera.GetComponent<OrbitCamera>()));
+
             var hudObject = new GameObject("BuildHUD");
             var document = hudObject.AddComponent<UIDocument>();
             document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PartAssetsBuilder.PanelSettingsPath);
             var hud = hudObject.AddComponent<BuildHud>();
             SetReferences(hud,
                 ("controller", controller),
+                ("modes", modes),
                 ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
         }
 

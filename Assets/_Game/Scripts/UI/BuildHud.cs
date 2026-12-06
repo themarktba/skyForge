@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SkyForge.Building;
+using SkyForge.Core;
 using SkyForge.Parts;
 using SkyForge.Saving;
 using UnityEngine;
@@ -8,14 +9,17 @@ using UnityEngine.UIElements;
 namespace SkyForge.UI
 {
     /// <summary>
-    /// Build-mode overlay (UI Toolkit): tools on the left, parts along the bottom,
-    /// colours on the right, undo/redo + part count + status along the top.
+    /// Game overlay (UI Toolkit).
+    /// Build mode: tools on the left, parts along the bottom, colours on the right,
+    /// undo/redo + status + part count + Builds + Drive along the top.
+    /// Drive mode: a small bar with the speed, the controls and a button back to building.
     /// The layout is created in code; the look comes from BuildHud.uss.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class BuildHud : MonoBehaviour
     {
         [SerializeField] private BuildController controller;
+        [SerializeField] private GameModeController modes;
         [SerializeField] private StyleSheet styleSheet;
 
         // Our own starter palette. A full colour picker can come later.
@@ -35,9 +39,11 @@ namespace SkyForge.UI
         private readonly Dictionary<BuildTool, Button> toolButtons = new Dictionary<BuildTool, Button>();
         private readonly Dictionary<PartDefinition, Button> partButtons = new Dictionary<PartDefinition, Button>();
         private readonly List<(Color32 color, VisualElement swatch)> swatches = new List<(Color32, VisualElement)>();
-        private Button undoButton, redoButton;
-        private Label countLabel, statusLabel;
+        private Button undoButton, redoButton, driveButton;
+        private Label countLabel, statusLabel, speedLabel, driveMessage;
         private BuildsPanel buildsPanel;
+        private readonly List<VisualElement> buildPanels = new List<VisualElement>();
+        private VisualElement drivePanel;
 
         // UIDocument creates its root in OnEnable, so we build our UI in Start (runs after every OnEnable).
         private void Start()
@@ -49,7 +55,18 @@ namespace SkyForge.UI
             controller.StateChanged += Refresh;
             controller.IsPointerOverUI = IsOverUI;
             controller.IsKeyboardCaptured = IsTyping;
+            modes.IsKeyboardCaptured = IsTyping;
+            modes.ModeChanged += OnModeChanged;
             Refresh();
+            OnModeChanged(modes.Mode);
+        }
+
+        private void Update()
+        {
+            if (modes.Mode != GameMode.Drive) return;
+            var driven = modes.Spawner.Driven;
+            float kmh = driven != null ? Mathf.Abs(driven.ForwardSpeed) * 3.6f : 0f;
+            speedLabel.text = $"{kmh:0} km/h";
         }
 
         private void OnDestroy()
@@ -58,6 +75,7 @@ namespace SkyForge.UI
             controller.StateChanged -= Refresh;
             if (controller.IsPointerOverUI == IsOverUI) controller.IsPointerOverUI = null;
             if (controller.IsKeyboardCaptured == IsTyping) controller.IsKeyboardCaptured = null;
+            if (modes != null) modes.ModeChanged -= OnModeChanged;
         }
 
         private void BuildLayout()
@@ -80,6 +98,9 @@ namespace SkyForge.UI
             var library = new BuildLibrary(controller.Model, controller.History, new BuildStorage(BuildStorage.DefaultDirectory));
             buildsPanel = new BuildsPanel(hud, library, () => controller.Model.Count);
             AddButton(top, "Builds", "Save / load builds", buildsPanel.Toggle, "small-button");
+            driveButton = AddButton(top, "Drive", "Drive your build (Enter)", modes.EnterDrive, "small-button");
+            driveButton.AddToClassList("accent");
+            buildPanels.Add(top);
 
             // Left: tools.
             var tools = AddPanel(hud, "tool-bar");
@@ -92,6 +113,7 @@ namespace SkyForge.UI
                 hint.AddToClassList("hint");
                 tools.Add(hint);
             }
+            buildPanels.Add(tools);
 
             // Bottom: parts from the catalog.
             var parts = AddPanel(hud, "part-bar");
@@ -102,18 +124,56 @@ namespace SkyForge.UI
                 partButtons[part] = AddButton(parts, part.DisplayName, part.DisplayName,
                     () => controller.SelectPart(captured), "part-button");
             }
+            buildPanels.Add(parts);
 
             // Right: colour palette.
             var colors = AddPanel(hud, "color-bar");
             foreach (Color32 color in Palette)
             {
                 Color32 captured = color;
-                var swatch = new Button(() => controller.SelectColor(captured)) { tooltip = "Colour" };
+                var swatch = new Button(() => controller.SelectColor(captured)) { tooltip = "Colour", focusable = false };
                 swatch.AddToClassList("swatch");
                 swatch.style.backgroundColor = (Color)color;
                 colors.Add(swatch);
                 swatches.Add((color, swatch));
             }
+            buildPanels.Add(colors);
+
+            BuildDrivePanel(hud);
+        }
+
+        /// <summary>Drive mode bar: back-to-build button, speed, and a reminder of the keys.</summary>
+        private void BuildDrivePanel(VisualElement hud)
+        {
+            drivePanel = AddPanel(hud, "drive-bar");
+            var row = new VisualElement();
+            row.AddToClassList("row");
+            drivePanel.Add(row);
+
+            AddButton(row, "Build", "Back to building (Enter)", modes.EnterBuild, "small-button").AddToClassList("accent");
+            speedLabel = new Label("0 km/h");
+            speedLabel.AddToClassList("speed");
+            row.Add(speedLabel);
+            var keys = new Label("W/S  drive     A/D  steer     Space  brake     R  flip upright");
+            keys.AddToClassList("drive-keys");
+            row.Add(keys);
+
+            driveMessage = new Label();
+            driveMessage.AddToClassList("panel-message");
+            drivePanel.Add(driveMessage);
+        }
+
+        private void OnModeChanged(GameMode mode)
+        {
+            bool driving = mode == GameMode.Drive;
+            foreach (VisualElement panel in buildPanels) panel.EnableInClassList("hidden", driving);
+            drivePanel.EnableInClassList("hidden", !driving);
+            if (driving) buildsPanel.Close();
+
+            bool hasDriver = modes.Spawner.Driven != null;
+            driveMessage.text = hasDriver ? "" : "No seat: nothing to steer. Add a Seat to drive your build.";
+            driveMessage.EnableInClassList("error", !hasDriver);
+            driveMessage.EnableInClassList("hidden", hasDriver);
         }
 
         private void Refresh()
@@ -124,6 +184,7 @@ namespace SkyForge.UI
 
             undoButton.SetEnabled(controller.History.CanUndo);
             redoButton.SetEnabled(controller.History.CanRedo);
+            driveButton.SetEnabled(controller.Model.Count > 0);
             countLabel.text = $"Parts {controller.Model.Count} / {controller.Model.Rules.MaxParts}";
             statusLabel.text = controller.Status;
         }
@@ -157,7 +218,8 @@ namespace SkyForge.UI
 
         private static Button AddButton(VisualElement parent, string text, string tooltip, System.Action onClick, string cssClass)
         {
-            var button = new Button(onClick) { text = text, tooltip = tooltip };
+            // Not focusable: otherwise Enter/Space would also "press" the last clicked button.
+            var button = new Button(onClick) { text = text, tooltip = tooltip, focusable = false };
             button.AddToClassList(cssClass);
             parent.Add(button);
             return button;
