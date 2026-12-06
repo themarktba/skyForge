@@ -12,10 +12,12 @@ namespace SkyForge.Building
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
 
-        public static void Apply(GameObject target, Color color)
+        /// <param name="includeUnpainted">True to also tint renderers marked <see cref="UnpaintedRenderer"/> (used by the ghost).</param>
+        public static void Apply(GameObject target, Color color, bool includeUnpainted = false)
         {
             foreach (Renderer renderer in target.GetComponentsInChildren<Renderer>())
             {
+                if (!includeUnpainted && renderer.GetComponent<UnpaintedRenderer>() != null) continue;
                 renderer.GetPropertyBlock(Block);
                 Block.SetColor(BaseColorId, color);
                 renderer.SetPropertyBlock(Block);

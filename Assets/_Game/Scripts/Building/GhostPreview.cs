@@ -23,7 +23,7 @@ namespace SkyForge.Building
 
             ghost.transform.SetPositionAndRotation(position, rotation);
             ghost.transform.localScale = Vector3.one * scale;
-            PartColorizer.Apply(ghost, color);
+            PartColorizer.Apply(ghost, color, includeUnpainted: true);
             if (!ghost.activeSelf) ghost.SetActive(true);
         }
 
