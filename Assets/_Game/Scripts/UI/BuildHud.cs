@@ -30,6 +30,8 @@ namespace SkyForge.UI
         [SerializeField] private NetworkBuildSync sync;
         [Tooltip("Optional: finger gestures. The HUD tells it which touches land on buttons.")]
         [SerializeField] private TouchGestures touch;
+        [Tooltip("Optional: the camera, for the on-screen zoom buttons.")]
+        [SerializeField] private OrbitCamera orbitCamera;
         [SerializeField] private StyleSheet styleSheet;
 
         // Our own starter palette. A full colour picker can come later.
@@ -204,6 +206,21 @@ namespace SkyForge.UI
             BuildBalancePanel(hud);
             BuildDrivePanel(hud);
             touchDrive = new TouchDrivePanel(hud);
+            BuildZoomButtons(hud);
+        }
+
+        /// <summary>
+        /// Top left, touch only: hold + or - to zoom (pinching needs two hands; this works with one thumb).
+        /// </summary>
+        private void BuildZoomButtons(VisualElement hud)
+        {
+            if (orbitCamera == null) return;
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            bar.AddToClassList("zoom-bar");
+            bar.AddToClassList("touch-only");
+            hud.Add(bar);
+            TouchDrivePanel.AddHoldButton(bar, "-", down => orbitCamera.HeldZoom = down ? -1f : 0f).AddToClassList("zoom-button");
+            TouchDrivePanel.AddHoldButton(bar, "+", down => orbitCamera.HeldZoom = down ? 1f : 0f).AddToClassList("zoom-button");
         }
 
         // ---------- Phones and tablets ----------

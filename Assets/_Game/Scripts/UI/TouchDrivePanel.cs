@@ -118,7 +118,7 @@ namespace SkyForge.UI
         }
 
         /// <summary>A button that is "down" for as long as a finger stays on it (a normal Button only reacts to taps).</summary>
-        private static VisualElement AddHoldButton(VisualElement parent, string text, System.Action<bool> changed)
+        internal static VisualElement AddHoldButton(VisualElement parent, string text, System.Action<bool> changed)
         {
             var button = new VisualElement();
             button.AddToClassList("hold-button");

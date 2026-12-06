@@ -119,6 +119,12 @@ namespace SkyForge.Core
 
         public bool IsFollowing => followTarget != null;
 
+        /// <summary>
+        /// Zoom held on screen (the + / - buttons on a phone): 1 = zoom in, -1 = zoom out, 0 = nothing.
+        /// Set by the HUD while a finger holds a button.
+        /// </summary>
+        public float HeldZoom { get; set; }
+
         private void Awake()
         {
             targetYaw = yaw = startYaw;
@@ -164,6 +170,9 @@ namespace SkyForge.Core
 
         private void ReadTouch()
         {
+            // The on-screen zoom buttons work in Build and Drive mode.
+            if (HeldZoom != 0f) Zoom(-HeldZoom * stickZoomSpeed * Time.unscaledDeltaTime);
+
             if (touch == null) return;
 
             // Dragging across the whole screen width turns the camera about 270 degrees.

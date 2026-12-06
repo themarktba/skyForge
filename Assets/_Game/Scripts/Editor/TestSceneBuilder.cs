@@ -161,6 +161,7 @@ namespace SkyForge.EditorTools
                 ("session", session),
                 ("sync", sync),
                 ("touch", touch),
+                ("orbitCamera", camera.GetComponent<OrbitCamera>()),
                 ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
         }
 
