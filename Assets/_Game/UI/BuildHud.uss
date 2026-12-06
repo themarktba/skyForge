@@ -308,3 +308,33 @@ Button.accent:hover {
     font-size: 15px;
     margin: 4px 6px 0 6px;
 }
+
+/* ---- Centre of mass / lift legend (top right, Build mode) ---- */
+.balance-panel {
+    top: 12px;
+    right: 12px;
+    flex-direction: column;
+    padding: 8px 12px;
+    max-width: 330px;
+}
+
+.legend {
+    font-size: 18px;
+    margin: 1px 0;
+    padding: 0;
+}
+
+.legend-mass { color: rgb(255, 200, 40); }
+.legend-lift { color: rgb(90, 175, 255); }
+
+.balance-hint {
+    font-size: 16px;
+    margin-top: 6px;
+    padding: 0;
+    white-space: normal;
+    color: rgb(210, 220, 230);
+}
+
+.balance-hint.good { color: rgb(140, 220, 150); }
+.balance-hint.warn { color: rgb(255, 196, 110); }
+.balance-hint.bad { color: rgb(255, 130, 110); }

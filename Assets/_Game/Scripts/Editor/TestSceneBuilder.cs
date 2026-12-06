@@ -99,6 +99,10 @@ namespace SkyForge.EditorTools
             var viewObject = new GameObject("Build");
             var view = viewObject.AddComponent<BuildView>();
             SetReferences(view, ("catalog", catalog));
+            var balance = viewObject.AddComponent<BalanceMarkers>();
+            SetReferences(balance,
+                ("massMaterial", AssetDatabase.LoadAssetAtPath<Material>(PartAssetsBuilder.MassMarkerMaterialPath)),
+                ("liftMaterial", AssetDatabase.LoadAssetAtPath<Material>(PartAssetsBuilder.LiftMarkerMaterialPath)));
 
             var builderObject = new GameObject("BuildController");
             var ghost = builderObject.AddComponent<GhostPreview>();
@@ -126,6 +130,7 @@ namespace SkyForge.EditorTools
             SetReferences(hud,
                 ("controller", controller),
                 ("modes", modes),
+                ("balance", balance),
                 ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
         }
 

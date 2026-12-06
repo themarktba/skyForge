@@ -3,6 +3,7 @@ using SkyForge.Building;
 using SkyForge.Core;
 using SkyForge.Parts;
 using SkyForge.Saving;
+using SkyForge.VehiclePhysics;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -20,6 +21,7 @@ namespace SkyForge.UI
     {
         [SerializeField] private BuildController controller;
         [SerializeField] private GameModeController modes;
+        [SerializeField] private BalanceMarkers balance;
         [SerializeField] private StyleSheet styleSheet;
 
         // Our own starter palette. A full colour picker can come later.
@@ -45,6 +47,7 @@ namespace SkyForge.UI
         private ConfigPanel configPanel;
         private readonly List<VisualElement> buildPanels = new List<VisualElement>();
         private VisualElement drivePanel;
+        private Label liftLegend, balanceHint;
 
         // UIDocument creates its root in OnEnable, so we build our UI in Start (runs after every OnEnable).
         private void Start()
@@ -58,7 +61,9 @@ namespace SkyForge.UI
             controller.IsKeyboardCaptured = IsTyping;
             modes.IsKeyboardCaptured = IsTyping;
             modes.ModeChanged += OnModeChanged;
+            if (balance != null) balance.Changed += RefreshBalance;
             Refresh();
+            RefreshBalance();
             OnModeChanged(modes.Mode);
         }
 
@@ -77,6 +82,7 @@ namespace SkyForge.UI
             if (controller.IsPointerOverUI == IsOverUI) controller.IsPointerOverUI = null;
             if (controller.IsKeyboardCaptured == IsTyping) controller.IsKeyboardCaptured = null;
             if (modes != null) modes.ModeChanged -= OnModeChanged;
+            if (balance != null) balance.Changed -= RefreshBalance;
             if (configPanel != null) controller.ConfigureRequested -= configPanel.Open;
         }
 
@@ -146,7 +152,52 @@ namespace SkyForge.UI
             }
             buildPanels.Add(colors);
 
+            BuildBalancePanel(hud);
             BuildDrivePanel(hud);
+        }
+
+        /// <summary>Top right: what the two markers mean, and whether the plane is balanced.</summary>
+        private void BuildBalancePanel(VisualElement hud)
+        {
+            var panel = AddPanel(hud, "balance-panel");
+            var massLegend = new Label("\u25CF  Centre of mass");
+            massLegend.AddToClassList("legend");
+            massLegend.AddToClassList("legend-mass");
+            panel.Add(massLegend);
+            liftLegend = new Label("\u25CF  Centre of lift (wings, flaps)");
+            liftLegend.AddToClassList("legend");
+            liftLegend.AddToClassList("legend-lift");
+            panel.Add(liftLegend);
+            balanceHint = new Label();
+            balanceHint.AddToClassList("balance-hint");
+            panel.Add(balanceHint);
+            buildPanels.Add(panel);
+        }
+
+        private void RefreshBalance()
+        {
+            if (balance == null || liftLegend == null) return;
+            BalanceInfo info = balance.Info;
+            liftLegend.EnableInClassList("hidden", !info.HasLift);
+            balanceHint.EnableInClassList("hidden", !info.HasLift);
+            balanceHint.RemoveFromClassList("good");
+            balanceHint.RemoveFromClassList("bad");
+            balanceHint.RemoveFromClassList("warn");
+            switch (info.Rating)
+            {
+                case LiftBalance.Ahead:
+                    balanceHint.text = "Lift is in front of the mass:\nthe nose will pitch up and flip.\nMove wings back or weight forward.";
+                    balanceHint.AddToClassList("bad");
+                    break;
+                case LiftBalance.Good:
+                    balanceHint.text = "Lift just behind the mass:\nstable for flying.";
+                    balanceHint.AddToClassList("good");
+                    break;
+                case LiftBalance.FarBehind:
+                    balanceHint.text = "Lift far behind the mass:\nvery stable, but hard to take off.\nUse tail flaps to lift the nose.";
+                    balanceHint.AddToClassList("warn");
+                    break;
+            }
         }
 
         /// <summary>Drive mode bar: back-to-build button, speed, and a reminder of the keys.</summary>

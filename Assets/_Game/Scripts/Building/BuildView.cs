@@ -23,6 +23,7 @@ namespace SkyForge.Building
             model.PartRemoved += OnPartRemoved;
             model.PartChanged += OnPartChanged;
             foreach (PlacedPart part in model.Parts) OnPartAdded(part);
+            GetComponent<BalanceMarkers>()?.Bind(model); // centre of mass / lift markers, if present
         }
 
         /// <summary>Finds which part a collider belongs to (e.g. from a raycast hit).</summary>

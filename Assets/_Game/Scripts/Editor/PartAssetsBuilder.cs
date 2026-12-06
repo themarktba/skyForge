@@ -22,6 +22,9 @@ namespace SkyForge.EditorTools
         public const string RubberMaterialPath = "Assets/_Game/Materials/M_Rubber.mat";
         public const string MetalMaterialPath = "Assets/_Game/Materials/M_Metal.mat";
         public const string FlameMaterialPath = "Assets/_Game/Materials/M_Flame.mat";
+        public const string MassMarkerMaterialPath = "Assets/_Game/Materials/M_MarkerMass.mat";
+        public const string LiftMarkerMaterialPath = "Assets/_Game/Materials/M_MarkerLift.mat";
+        private const string MarkerShaderPath = "Assets/_Game/Shaders/Marker.shader";
         private const string TreadTexturePath = "Assets/_Game/Textures/T_TyreTread.png";
         public const string CatalogPath = "Assets/_Game/Parts/PartCatalog.asset";
         public const string PanelSettingsPath = "Assets/_Game/UI/HudPanelSettings.asset";
@@ -48,6 +51,7 @@ namespace SkyForge.EditorTools
 
             Material partMaterial = EnsurePartMaterial();
             EnsureGhostMaterial();
+            EnsureMarkerMaterials();
             EnsurePanelSettings();
 
             GameObject blockPrefab = CreateBlockPrefab(partMaterial);
@@ -194,6 +198,29 @@ namespace SkyForge.EditorTools
         /// Transparent URP Lit material. URP has no simple "make transparent" API from code,
         /// so we set the same properties/keywords its material inspector would.
         /// </summary>
+        /// <summary>Centre of mass (yellow) and centre of lift (blue) markers: drawn through parts.</summary>
+        private static void EnsureMarkerMaterials()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(MarkerShaderPath);
+            foreach (var (path, color) in new[]
+                     {
+                         (MassMarkerMaterialPath, new Color32(255, 200, 40, 255)),
+                         (LiftMarkerMaterialPath, new Color32(60, 160, 255, 255)),
+                     })
+            {
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null)
+                {
+                    material = new Material(shader);
+                    AssetDatabase.CreateAsset(material, path);
+                }
+                material.shader = shader;
+                material.SetColor("_Color", color);
+                material.SetFloat("_HiddenAlpha", 0.65f); // how strongly they show through parts
+                EditorUtility.SetDirty(material);
+            }
+        }
+
         private static void EnsureGhostMaterial()
         {
             Material material = LoadOrCreateMaterial(GhostMaterialPath);
