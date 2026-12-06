@@ -15,12 +15,22 @@ namespace SkyForge.Building
         public event Action<PlacedPart> PartAdded;
         public event Action<PlacedPart> PartRemoved;
         public event Action<PlacedPart> PartChanged;
+        /// <summary>Raised after <see cref="Clear"/> (a new build or a loaded one replaces everything).</summary>
+        public event Action Cleared;
+
+        /// <summary>
+        /// In co-op every player hands out ids from their own block, so two players placing a part at the
+        /// same moment never pick the same id. Block 0 (the host, or playing alone) uses 1..999999,
+        /// block 1 uses 1000000..1999999, and so on.
+        /// </summary>
+        public const int IdBlockSize = 1000000;
 
         private readonly PartCatalog catalog;
         private readonly Dictionary<int, PlacedPart> parts = new Dictionary<int, PlacedPart>();
         private readonly Dictionary<Vector3Int, int> occupiedCells = new Dictionary<Vector3Int, int>();
         private readonly List<Vector3Int> cellBuffer = new List<Vector3Int>(); // reused to avoid garbage
         private int nextId = 1;
+        private int firstId = 1; // first id of our block
 
         public BuildRules Rules { get; }
         public PartCatalog Catalog => catalog;
@@ -34,6 +44,20 @@ namespace SkyForge.Building
         }
 
         public int AllocateId() => nextId++;
+
+        /// <summary>Switches to another id block (see <see cref="IdBlockSize"/>). New ids continue after the
+        /// highest id already used in that block.</summary>
+        public void SetIdBlock(int block)
+        {
+            firstId = Mathf.Max(1, Mathf.Max(0, block) * IdBlockSize);
+            nextId = firstId;
+            foreach (int id in parts.Keys)
+            {
+                if (IsInOwnBlock(id)) nextId = Mathf.Max(nextId, id + 1);
+            }
+        }
+
+        private bool IsInOwnBlock(int id) => id >= firstId && id / IdBlockSize == firstId / IdBlockSize;
 
         public bool TryGetPart(int id, out PlacedPart part) => parts.TryGetValue(id, out part);
 
@@ -71,7 +95,8 @@ namespace SkyForge.Building
             // CanPlace just filled cellBuffer with this part's cells.
             foreach (Vector3Int c in cellBuffer) occupiedCells[c] = part.Id;
             parts.Add(part.Id, part);
-            nextId = Mathf.Max(nextId, part.Id + 1); // keep ids unique after undo/redo or loading
+            // Keep our own ids unique after undo/redo or loading (other players' ids don't affect ours).
+            if (IsInOwnBlock(part.Id)) nextId = Mathf.Max(nextId, part.Id + 1);
             PartAdded?.Invoke(part);
             return true;
         }
@@ -117,7 +142,8 @@ namespace SkyForge.Building
         {
             var ids = new List<int>(parts.Keys);
             foreach (int id in ids) TryRemove(id, out _);
-            nextId = 1;
+            nextId = firstId;
+            Cleared?.Invoke();
         }
 
         /// <summary>Fills <paramref name="results"/> with every cell a part covers.</summary>

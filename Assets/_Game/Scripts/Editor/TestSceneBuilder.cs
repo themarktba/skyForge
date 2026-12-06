@@ -2,10 +2,13 @@ using System.IO;
 using System.Linq;
 using SkyForge.Building;
 using SkyForge.Core;
+using SkyForge.Networking;
 using SkyForge.Parts;
 using SkyForge.UI;
 using SkyForge.VehiclePhysics;
 using SkyForge.Vehicles;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -84,6 +87,12 @@ namespace SkyForge.EditorTools
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings(ScenePath);
+
+            // A NetworkObject placed in a scene gets its network id from the scene file, which didn't exist
+            // until the save above. Opening the saved scene lets Netcode work the id out; then save again.
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
             Debug.Log($"SkyForge: created {ScenePath}. Press Play to start building.");
         }
 
@@ -123,6 +132,21 @@ namespace SkyForge.EditorTools
                 ("controls", controls), ("buildController", controller), ("buildView", view),
                 ("spawner", spawner), ("orbitCamera", camera.GetComponent<OrbitCamera>()));
 
+            // Co-op: the network itself (Netcode + Unity Transport), starting / joining games,
+            // and the build sync. The sync is a NetworkObject placed in the scene, so it exists on every player.
+            var networkObject = new GameObject("Network");
+            var networkManager = networkObject.AddComponent<NetworkManager>();
+            var transport = networkObject.AddComponent<UnityTransport>();
+            networkManager.NetworkConfig ??= new NetworkConfig();
+            networkManager.NetworkConfig.NetworkTransport = transport;
+            var session = networkObject.AddComponent<MultiplayerSession>();
+            SetReferences(session, ("networkManager", networkManager));
+
+            var syncObject = new GameObject("BuildSync");
+            syncObject.AddComponent<NetworkObject>();
+            var sync = syncObject.AddComponent<NetworkBuildSync>();
+            SetReferences(sync, ("controller", controller));
+
             var hudObject = new GameObject("BuildHUD");
             var document = hudObject.AddComponent<UIDocument>();
             document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PartAssetsBuilder.PanelSettingsPath);
@@ -131,6 +155,8 @@ namespace SkyForge.EditorTools
                 ("controller", controller),
                 ("modes", modes),
                 ("balance", balance),
+                ("session", session),
+                ("sync", sync),
                 ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
         }
 

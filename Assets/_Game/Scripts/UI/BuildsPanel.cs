@@ -14,6 +14,7 @@ namespace SkyForge.UI
 
         private readonly BuildLibrary library;
         private readonly Func<int> getPartCount;
+        private readonly Func<bool> canReplaceBuild;
         private readonly VisualElement panel;
         private readonly TextField nameField;
         private readonly ScrollView list;
@@ -21,10 +22,12 @@ namespace SkyForge.UI
 
         public bool IsOpen => !panel.ClassListContains("hidden");
 
-        public BuildsPanel(VisualElement parent, BuildLibrary library, Func<int> getPartCount)
+        /// <param name="canReplaceBuild">False while in someone else's game: only the host may load or start a build.</param>
+        public BuildsPanel(VisualElement parent, BuildLibrary library, Func<int> getPartCount, Func<bool> canReplaceBuild = null)
         {
             this.library = library;
             this.getPartCount = getPartCount;
+            this.canReplaceBuild = canReplaceBuild ?? (() => true);
 
             panel = new VisualElement();
             panel.AddToClassList("panel");
@@ -146,6 +149,7 @@ namespace SkyForge.UI
 
         private void OnLoad(string name, Button button)
         {
+            if (!CheckCanReplace()) return;
             if (getPartCount() > 0 && !Confirm(button, "Replace?")) return;
 
             BuildLibrary.Result result = library.Load(name);
@@ -162,9 +166,17 @@ namespace SkyForge.UI
 
         private void OnNew(Button button)
         {
+            if (!CheckCanReplace()) return;
             if (getPartCount() > 0 && !Confirm(button, "Clear?")) return;
             library.NewBuild();
             ShowMessage("Started a new build.", false);
+        }
+
+        private bool CheckCanReplace()
+        {
+            if (canReplaceBuild()) return true;
+            ShowMessage("Only the host can load or start a new build. You can still save a copy.", true);
+            return false;
         }
 
         private void Report(BuildLibrary.Result result)

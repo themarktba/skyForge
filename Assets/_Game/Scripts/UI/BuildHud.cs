@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SkyForge.Building;
 using SkyForge.Core;
+using SkyForge.Networking;
 using SkyForge.Parts;
 using SkyForge.Saving;
 using SkyForge.VehiclePhysics;
@@ -22,6 +23,8 @@ namespace SkyForge.UI
         [SerializeField] private BuildController controller;
         [SerializeField] private GameModeController modes;
         [SerializeField] private BalanceMarkers balance;
+        [SerializeField] private MultiplayerSession session;
+        [SerializeField] private NetworkBuildSync sync;
         [SerializeField] private StyleSheet styleSheet;
 
         // Our own starter palette. A full colour picker can come later.
@@ -45,6 +48,7 @@ namespace SkyForge.UI
         private Label countLabel, statusLabel, speedLabel, driveMessage, partKeysLabel;
         private BuildsPanel buildsPanel;
         private ConfigPanel configPanel;
+        private MultiplayerPanel multiplayerPanel;
         private readonly List<VisualElement> buildPanels = new List<VisualElement>();
         private VisualElement drivePanel;
         private Label liftLegend, balanceHint;
@@ -104,8 +108,14 @@ namespace SkyForge.UI
 
             // Save / load window, opened from the top bar.
             var library = new BuildLibrary(controller.Model, controller.History, new BuildStorage(BuildStorage.DefaultDirectory));
-            buildsPanel = new BuildsPanel(hud, library, () => controller.Model.Count);
+            buildsPanel = new BuildsPanel(hud, library, () => controller.Model.Count, () => sync == null || !sync.IsGuest);
             AddButton(top, "Builds", "Save / load builds", buildsPanel.Toggle, "small-button");
+            if (session != null && sync != null)
+            {
+                // Co-op: host or join a game.
+                multiplayerPanel = new MultiplayerPanel(hud, session, sync);
+                AddButton(top, "Play together", "Build together with friends", multiplayerPanel.Toggle, "small-button").AddToClassList("wide-button");
+            }
             driveButton = AddButton(top, "Drive", "Drive your build (Enter)", modes.EnterDrive, "small-button");
             driveButton.AddToClassList("accent");
             buildPanels.Add(top);
@@ -234,6 +244,7 @@ namespace SkyForge.UI
             {
                 buildsPanel.Close();
                 configPanel.Close();
+                multiplayerPanel?.Close();
             }
 
             var driven = modes.Spawner.Driven;

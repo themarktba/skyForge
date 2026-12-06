@@ -3,7 +3,9 @@
     "rootNamespace": "SkyForge.EditorTools",
     "references": [
         "SkyForge.Game",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport"
     ],
     "includePlatforms": [
         "Editor"
