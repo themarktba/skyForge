@@ -39,7 +39,7 @@ MonoBehaviour:
     isToggle: 0
     unit: x
   - key: pitch
-    label: Pitch keys
+    label: Use its keys
     defaultValue: 1
     min: 0
     max: 1
@@ -64,8 +64,8 @@ MonoBehaviour:
     unit: 
   keys:
   - action: up
-    label: Nose up
+    label: Nose up / right
     defaultBinding: <Keyboard>/i
   - action: down
-    label: Nose down
+    label: Nose down / left
     defaultBinding: <Keyboard>/k

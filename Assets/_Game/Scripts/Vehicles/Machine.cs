@@ -25,7 +25,7 @@ namespace SkyForge.Vehicles
             new List<(JointActuator, InputAction, InputAction)>();
         private readonly List<(Propeller propeller, InputAction forward, InputAction reverse)> propellers =
             new List<(Propeller, InputAction, InputAction)>();
-        private readonly List<(Flap flap, InputAction noseUp, InputAction noseDown)> flaps =
+        private readonly List<(Flap flap, InputAction firstKey, InputAction secondKey)> flaps =
             new List<(Flap, InputAction, InputAction)>();
         private readonly List<InputAction> ownedActions = new List<InputAction>();
         private readonly List<string> keyHints = new List<string>();
@@ -89,11 +89,28 @@ namespace SkyForge.Vehicles
             if (HasDriver) AddHint($"{label}: {KeyName(forwardBinding)} / {KeyName(reverseBinding)}");
         }
 
-        public void AddFlap(Flap flap, string noseUpBinding, string noseDownBinding, string label)
+        public void AddFlap(Flap flap, string firstBinding, string secondBinding, string label)
         {
-            flaps.Add((flap, HasDriver ? CreateKey(noseUpBinding) : null, HasDriver ? CreateKey(noseDownBinding) : null));
+            flaps.Add((flap, HasDriver ? CreateKey(firstBinding) : null, HasDriver ? CreateKey(secondBinding) : null));
             if (!HasDriver) return;
-            if (flap.PitchSign != 0f) AddHint($"{label} nose up / down: {KeyName(noseUpBinding)} / {KeyName(noseDownBinding)}");
+            string keys = $"{KeyName(firstBinding)} / {KeyName(secondBinding)}";
+            // If the same keys already steer the nose, a plain "tilt" line for them would only confuse.
+            string tiltHint = $"{label} tilt: {keys}";
+            bool keysSteerNose = keyHints.Exists(h => h.StartsWith(label + " nose") && h.EndsWith(": " + keys));
+            switch (flap.KeysDo)
+            {
+                case Flap.KeyJob.NoseUpDown:
+                    keyHints.Remove(tiltHint);
+                    AddHint($"{label} nose up / down: {keys}");
+                    break;
+                case Flap.KeyJob.NoseRightLeft:
+                    keyHints.Remove(tiltHint);
+                    AddHint($"{label} nose right / left: {keys}");
+                    break;
+                case Flap.KeyJob.Tilt:
+                    if (!keysSteerNose) AddHint(tiltHint);
+                    break;
+            }
             if (flap.TurnSign != 0f) AddHint($"{label} turn: A / D");
         }
 
@@ -161,9 +178,9 @@ namespace SkyForge.Vehicles
                 propeller.Input = (forwardKey != null && forwardKey.IsPressed() ? 1f : 0f) - (reverseKey != null && reverseKey.IsPressed() ? 1f : 0f);
             }
 
-            foreach (var (flap, noseUp, noseDown) in flaps)
+            foreach (var (flap, firstKey, secondKey) in flaps)
             {
-                flap.Pitch = (noseUp != null && noseUp.IsPressed() ? 1f : 0f) - (noseDown != null && noseDown.IsPressed() ? 1f : 0f);
+                flap.Keys = (firstKey != null && firstKey.IsPressed() ? 1f : 0f) - (secondKey != null && secondKey.IsPressed() ? 1f : 0f);
                 flap.Turn = -steer; // A (steer -1) = turn left
             }
 

@@ -78,8 +78,9 @@ namespace SkyForge.Tests
         public void Flap_OnTail_IsAnElevator()
         {
             Flap flap = MakeFlap(new Vector3(0f, 0f, -4f), Quaternion.identity);
-            flap.SetupControl(Vector3.zero, Vector3.forward, usePitch: true, useTurn: true, invert: false);
-            Assert.AreEqual(-1f, flap.PitchSign, "nose up = back edge up = push the tail down");
+            flap.SetupControl(Vector3.zero, Vector3.forward, useKeys: true, useTurn: true, invert: false);
+            Assert.AreEqual(Flap.KeyJob.NoseUpDown, flap.KeysDo);
+            Assert.AreEqual(-1f, flap.KeySign, "nose up = back edge up = push the tail down");
             Assert.AreEqual(0f, flap.TurnSign, "in the middle: no roll");
             Object.DestroyImmediate(flap.gameObject);
         }
@@ -93,7 +94,8 @@ namespace SkyForge.Tests
             right.SetupControl(Vector3.zero, Vector3.forward, true, true, false);
             Assert.AreEqual(1f, right.TurnSign, "turn left = right flap down = right wing up");
             Assert.AreEqual(-1f, left.TurnSign);
-            Assert.AreEqual(0f, left.PitchSign, "level with the balance point: no pitch");
+            Assert.AreEqual(Flap.KeyJob.Tilt, left.KeysDo, "level with the balance point: the keys just tilt it");
+            Assert.AreEqual(-1f, left.KeySign, "first key lifts the back edge");
             Object.DestroyImmediate(left.gameObject);
             Object.DestroyImmediate(right.gameObject);
         }
@@ -104,8 +106,9 @@ namespace SkyForge.Tests
             Quaternion upright = Quaternion.Euler(0f, 0f, 90f); // flat side facing sideways
             Flap fin = MakeFlap(new Vector3(0f, 0f, -4f), upright);
             fin.SetupControl(Vector3.zero, Vector3.forward, true, true, false);
-            Assert.AreEqual(0f, fin.PitchSign);
+            Assert.AreEqual(Flap.KeyJob.NoseRightLeft, fin.KeysDo);
             Assert.AreNotEqual(0f, fin.TurnSign);
+            Assert.AreEqual(-fin.TurnSign, fin.KeySign, "first key (nose right) tilts it the opposite way to A (turn left)");
             float normal = fin.TurnSign;
             fin.SetupControl(Vector3.zero, Vector3.forward, true, true, invert: true);
             Assert.AreEqual(-normal, fin.TurnSign);
@@ -117,8 +120,18 @@ namespace SkyForge.Tests
         {
             Flap flap = MakeFlap(new Vector3(0f, 0f, -4f), Quaternion.Euler(0f, 90f, 0f));
             flap.SetupControl(Vector3.zero, Vector3.forward, true, true, false);
-            Assert.AreEqual(0f, flap.PitchSign);
+            Assert.AreEqual(Flap.KeyJob.Tilt, flap.KeysDo, "no air over it, but the keys still move it");
             Assert.AreEqual(0f, flap.TurnSign);
+            Object.DestroyImmediate(flap.gameObject);
+        }
+
+        [Test]
+        public void Flap_WithKeysOff_IgnoresThem()
+        {
+            Flap flap = MakeFlap(new Vector3(0f, 0f, -4f), Quaternion.identity);
+            flap.SetupControl(Vector3.zero, Vector3.forward, useKeys: false, useTurn: true, invert: false);
+            Assert.AreEqual(Flap.KeyJob.None, flap.KeysDo);
+            Assert.AreEqual(0f, flap.KeySign);
             Object.DestroyImmediate(flap.gameObject);
         }
 

@@ -136,14 +136,15 @@ namespace SkyForge.EditorTools
                 {
                     new PartSettingDefinition("angle", "Max tilt", 20f, 5f, 40f, 5f, "°"),
                     new PartSettingDefinition("lift", "Lift", 1f, 0.25f, 3f, 0.25f, "x"),
-                    PartSettingDefinition.Toggle("pitch", "Pitch keys", true),
+                    PartSettingDefinition.Toggle("pitch", "Use its keys", true), // ("pitch": the saved name)
                     PartSettingDefinition.Toggle("turn", "Turn with A / D", true),
                     PartSettingDefinition.Toggle("invert", "Reverse", false),
                 },
                 new[]
                 {
-                    new PartKeyDefinition("up", "Nose up", "<Keyboard>/i"),
-                    new PartKeyDefinition("down", "Nose down", "<Keyboard>/k"),
+                    // Flat on a tail: nose up / down. Upright (a fin): nose right / left. Elsewhere: tilt.
+                    new PartKeyDefinition("up", "Nose up / right", "<Keyboard>/i"),
+                    new PartKeyDefinition("down", "Nose down / left", "<Keyboard>/k"),
                 });
 
             PartDefinition propeller = EnsureDefinition("P_Propeller", "propeller", "Propeller", PartCategory.Aero, propellerPrefab, 6f,
