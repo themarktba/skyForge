@@ -54,6 +54,7 @@ namespace SkyForge.Vehicles
         public float ForwardOffset { get; private set; }
 
         private Rigidbody body;
+        private VehicleController owner;
         private Transform visual;
         private float springRate, damperRate, massShare, maxDriveForce, brakeForce;
         private float driveSign = 1f; // makes "forward" match the seat even if the wheel was built backwards
@@ -64,9 +65,10 @@ namespace SkyForge.Vehicles
         /// <param name="driveAcceleration">Top acceleration the wheels give the vehicle, in m/s².</param>
         /// <param name="forwardLocal">The vehicle's forward direction, in the body's local space.</param>
         /// <param name="centreLocal">The whole machine's balance point, in the body's local space (front wheels steer).</param>
-        public void Init(Rigidbody vehicleBody, float massShare, float driveAcceleration, Vector3 forwardLocal, Vector3 centreLocal)
+        public void Init(VehicleController vehicle, float massShare, float driveAcceleration, Vector3 forwardLocal, Vector3 centreLocal)
         {
-            body = vehicleBody;
+            owner = vehicle;
+            body = vehicle.Body;
             visual = transform.Find("Visual");
             this.massShare = Mathf.Max(0.1f, massShare);
 
@@ -107,7 +109,7 @@ namespace SkyForge.Vehicles
 
             // ---- Suspension: a spring + damper pushing the body up ----
             float compression = rayLength - hit.distance; // metres
-            Vector3 pointVelocity = body.GetPointVelocity(hit.point);
+            Vector3 pointVelocity = owner.PointVelocity(hit.point);
             float compressionSpeed = -Vector3.Dot(pointVelocity, up);
             float load = Mathf.Max(0f, springRate * compression + damperRate * compressionSpeed);
             body.AddForceAtPosition(up * load, anchor);

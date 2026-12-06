@@ -24,14 +24,48 @@ namespace SkyForge.Vehicles
         private Vector3 forwardLocal = Vector3.forward;
         private float throttle, steerInput, steer, brake;
 
+        // Co-op guests: the host runs the physics and sends where this body is (see SetRemotePose).
+        private Vector3 remoteVelocity, remoteAngularVelocity;
+
         public Rigidbody Body => body;
+        /// <summary>True on a co-op guest: this body is placed by the host's messages, not by physics.</summary>
+        public bool IsRemote { get; private set; }
         public IReadOnlyList<RaycastWheel> Wheels => wheels;
 
         /// <summary>The machine's forward direction, in world space.</summary>
         public Vector3 Forward => transform.TransformDirection(forwardLocal);
 
         /// <summary>Speed along the forward direction, in m/s (negative when reversing).</summary>
-        public float ForwardSpeed => body != null ? Vector3.Dot(body.linearVelocity, Forward) : 0f;
+        public float ForwardSpeed => body != null ? Vector3.Dot(Velocity, Forward) : 0f;
+
+        /// <summary>How fast the body moves (from physics, or from the host's messages on a guest).</summary>
+        public Vector3 Velocity => IsRemote ? remoteVelocity : body.linearVelocity;
+
+        /// <summary>How fast a point of the body moves (wheels use it for spinning and grip).</summary>
+        public Vector3 PointVelocity(Vector3 worldPoint)
+        {
+            if (!IsRemote) return body.GetPointVelocity(worldPoint);
+            return remoteVelocity + Vector3.Cross(remoteAngularVelocity, worldPoint - body.worldCenterOfMass);
+        }
+
+        /// <summary>Stops physics moving this body: from now on it goes where <see cref="SetRemotePose"/> says.</summary>
+        public void MakeRemote()
+        {
+            if (body == null) body = GetComponent<Rigidbody>();
+            IsRemote = true;
+            body.isKinematic = true;
+            body.interpolation = RigidbodyInterpolation.None; // we smooth it ourselves
+        }
+
+        /// <summary>Puts a remote body where the host says it is, moving at the given speed.</summary>
+        public void SetRemotePose(Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 angularVelocity)
+        {
+            transform.SetPositionAndRotation(position, rotation);
+            body.position = position;
+            body.rotation = rotation;
+            remoteVelocity = velocity;
+            remoteAngularVelocity = angularVelocity;
+        }
 
         /// <param name="forwardWorld">Which way is "forward" for the whole machine (the seat's facing).</param>
         /// <param name="centreWorld">The machine's balance point: wheels in front of it steer.</param>
@@ -46,7 +80,7 @@ namespace SkyForge.Vehicles
 
             Vector3 centreLocal = transform.InverseTransformPoint(centreWorld);
             GetComponentsInChildren(wheels);
-            foreach (RaycastWheel wheel in wheels) wheel.Init(body, wheelMassShare, DriveAcceleration, forwardLocal, centreLocal);
+            foreach (RaycastWheel wheel in wheels) wheel.Init(this, wheelMassShare, DriveAcceleration, forwardLocal, centreLocal);
         }
 
         /// <summary>Called by the Machine every frame. throttle/steer -1..1, brake 0..1.</summary>

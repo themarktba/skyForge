@@ -45,7 +45,8 @@ namespace SkyForge.UI
         private readonly Dictionary<PartDefinition, Button> partButtons = new Dictionary<PartDefinition, Button>();
         private readonly List<(Color32 color, VisualElement swatch)> swatches = new List<(Color32, VisualElement)>();
         private Button undoButton, redoButton, driveButton;
-        private Label countLabel, statusLabel, speedLabel, driveMessage, partKeysLabel;
+        private Label countLabel, statusLabel, speedLabel, driveMessage, partKeysLabel, seatLabel;
+        private Button seatButton;
         private BuildsPanel buildsPanel;
         private ConfigPanel configPanel;
         private MultiplayerPanel multiplayerPanel;
@@ -65,6 +66,7 @@ namespace SkyForge.UI
             controller.IsKeyboardCaptured = IsTyping;
             modes.IsKeyboardCaptured = IsTyping;
             modes.ModeChanged += OnModeChanged;
+            modes.SeatChanged += RefreshDriveInfo;
             if (balance != null) balance.Changed += RefreshBalance;
             Refresh();
             RefreshBalance();
@@ -74,8 +76,8 @@ namespace SkyForge.UI
         private void Update()
         {
             if (modes.Mode != GameMode.Drive) return;
-            var driven = modes.Spawner.Driven;
-            float kmh = driven != null ? Mathf.Abs(driven.ForwardSpeed) * 3.6f : 0f;
+            var riding = modes.Riding;
+            float kmh = riding != null ? Mathf.Abs(riding.ForwardSpeed) * 3.6f : 0f;
             speedLabel.text = $"{kmh:0} km/h";
         }
 
@@ -85,7 +87,11 @@ namespace SkyForge.UI
             controller.StateChanged -= Refresh;
             if (controller.IsPointerOverUI == IsOverUI) controller.IsPointerOverUI = null;
             if (controller.IsKeyboardCaptured == IsTyping) controller.IsKeyboardCaptured = null;
-            if (modes != null) modes.ModeChanged -= OnModeChanged;
+            if (modes != null)
+            {
+                modes.ModeChanged -= OnModeChanged;
+                modes.SeatChanged -= RefreshDriveInfo;
+            }
             if (balance != null) balance.Changed -= RefreshBalance;
             if (configPanel != null) controller.ConfigureRequested -= configPanel.Open;
         }
@@ -222,9 +228,18 @@ namespace SkyForge.UI
             speedLabel = new Label("0 km/h");
             speedLabel.AddToClassList("speed");
             row.Add(speedLabel);
-            var keys = new Label("W/S  drive     A/D  steer     Space  brake     R  flip upright");
+            var keys = new Label("W/S  drive     A/D  steer     Space  brake     R  flip upright     C  change seat");
             keys.AddToClassList("drive-keys");
             row.Add(keys);
+
+            var seatRow = new VisualElement();
+            seatRow.AddToClassList("row");
+            drivePanel.Add(seatRow);
+            seatButton = AddButton(seatRow, "Change seat", "Move to the next seat (C)", modes.ChangeSeat, "small-button");
+            seatButton.AddToClassList("wide-button");
+            seatLabel = new Label();
+            seatLabel.AddToClassList("drive-keys");
+            seatRow.Add(seatLabel);
 
             partKeysLabel = new Label();
             partKeysLabel.AddToClassList("part-keys");
@@ -247,14 +262,31 @@ namespace SkyForge.UI
                 multiplayerPanel?.Close();
             }
 
-            var driven = modes.Spawner.Driven;
-            bool hasDriver = driven != null;
-            bool hasPartKeys = hasDriver && driven.KeyHints.Count > 0;
+            RefreshDriveInfo();
+        }
+
+        /// <summary>Drive bar: which seat you're in, and the keys of the machine you drive.</summary>
+        private void RefreshDriveInfo()
+        {
+            if (modes.Mode != GameMode.Drive) return;
+            var driven = modes.Driven;
+            bool driving = driven != null;
+            bool hasPartKeys = driving && driven.KeyHints.Count > 0;
             partKeysLabel.text = hasPartKeys ? string.Join("      ", driven.KeyHints) : "";
             partKeysLabel.EnableInClassList("hidden", !hasPartKeys);
-            driveMessage.text = hasDriver ? "" : "No seat: nothing to steer. Add a Seat to drive your build.";
-            driveMessage.EnableInClassList("error", !hasDriver);
-            driveMessage.EnableInClassList("hidden", hasDriver);
+
+            var seats = modes.Spawner.SeatIds;
+            int seatNumber = 0;
+            for (int i = 0; i < seats.Count; i++) if (seats[i] == modes.LocalSeatId) seatNumber = i + 1;
+            seatLabel.text = seatNumber == 0 ? "" : $"Seat {seatNumber} of {seats.Count}: {(driving ? "you're driving" : "riding along")}";
+            seatButton.EnableInClassList("hidden", seats.Count < 2);
+
+            string message = seats.Count == 0 ? "No seat: nothing to steer. Add a Seat to drive your build."
+                : seatNumber == 0 ? "Every seat is taken: you're watching. Add more seats to drive together."
+                : "";
+            driveMessage.text = message;
+            driveMessage.EnableInClassList("error", seats.Count == 0);
+            driveMessage.EnableInClassList("hidden", message.Length == 0);
         }
 
         private void Refresh()

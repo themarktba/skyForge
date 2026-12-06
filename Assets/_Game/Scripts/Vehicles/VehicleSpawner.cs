@@ -15,7 +15,8 @@ namespace SkyForge.Vehicles
     ///  2. Join: each hinge / motor gets a HingeJoint between its own body and the body on its top face.
     ///  3. Group: bodies joined together form one <see cref="Machine"/>, which reads the controls.
     ///
-    /// The build itself (the BuildModel) is never changed.
+    /// Every player in a co-op game spawns the same build the same way, so body number N and
+    /// key slot N mean the same thing on every computer. The build itself (the BuildModel) is never changed.
     /// </summary>
     public class VehicleSpawner : MonoBehaviour
     {
@@ -35,18 +36,29 @@ namespace SkyForge.Vehicles
 
         private readonly List<Machine> machines = new List<Machine>();
         private readonly List<VehicleController> allBodies = new List<VehicleController>();
+        private readonly List<int> seatIds = new List<int>();
+        private readonly Dictionary<int, (Machine machine, Transform seat)> seats = new Dictionary<int, (Machine, Transform)>();
 
         public IReadOnlyList<Machine> Machines => machines;
+        /// <summary>All bodies, in the same order on every computer (co-op sends their positions by number).</summary>
         public IReadOnlyList<VehicleController> Bodies => allBodies;
+        /// <summary>Every seat (part ids), lowest first: the first player sits in the first one.</summary>
+        public IReadOnlyList<int> SeatIds => seatIds;
 
-        /// <summary>The machine with the driver's seat, or null when the build has no seat.</summary>
-        public Machine Driven { get; private set; }
+        /// <summary>The machine a seat is on, and the seat object.</summary>
+        public bool TryGetSeat(int seatId, out Machine machine, out Transform seat)
+        {
+            bool found = seats.TryGetValue(seatId, out var entry);
+            machine = entry.machine;
+            seat = entry.seat;
+            return found;
+        }
 
-        public void Spawn(BuildModel model)
+        /// <param name="simulate">False on a co-op guest: the host runs the physics and sends where the bodies are.</param>
+        public void Spawn(BuildModel model, bool simulate = true)
         {
             Despawn();
             PartCatalog catalog = model.Catalog;
-            int driverSeatId = FindDriverSeat(model);
 
             WeldResult weld = PartConnectivity.Weld(model);
             var partObjects = new Dictionary<int, GameObject>();
@@ -82,9 +94,9 @@ namespace SkyForge.Vehicles
             int machineNumber = 1;
             foreach (List<int> members in machineGroups.Values)
             {
-                Machine machine = CreateMachine(members, bodies, weld, driverSeatId, partObjects, model, $"Machine {machineNumber++}");
+                Machine machine = CreateMachine(members, bodies, weld, partObjects, model, $"Machine {machineNumber++}");
+                machine.Simulate = simulate;
                 machines.Add(machine);
-                if (machine.HasDriver) Driven = machine;
 
                 // Hand each thruster / propeller / wing / flap / hinge / motor in this machine to it, with its key bindings.
                 foreach (int group in members)
@@ -131,6 +143,12 @@ namespace SkyForge.Vehicles
                         definition.DisplayName);
                 }
             }
+
+            seatIds.Sort();
+            if (!simulate)
+            {
+                foreach (VehicleController body in allBodies) body.MakeRemote();
+            }
         }
 
         public void Despawn()
@@ -147,22 +165,8 @@ namespace SkyForge.Vehicles
             }
             machines.Clear();
             allBodies.Clear();
-            Driven = null;
-        }
-
-        /// <summary>The driver sits in the seat placed first (lowest id).</summary>
-        private static int FindDriverSeat(BuildModel model)
-        {
-            int seatId = 0;
-            foreach (PlacedPart part in model.Parts)
-            {
-                if (model.Catalog.TryGet(part.PartId, out PartDefinition def) && def.Function == PartFunction.Seat &&
-                    (seatId == 0 || part.Id < seatId))
-                {
-                    seatId = part.Id;
-                }
-            }
-            return seatId;
+            seatIds.Clear();
+            seats.Clear();
         }
 
         private Body SpawnBody(List<PlacedPart> parts, PartCatalog catalog, string name, Dictionary<int, GameObject> partObjects)
@@ -289,16 +293,27 @@ namespace SkyForge.Vehicles
             return weighted / totalMass;
         }
 
-        private Machine CreateMachine(List<int> members, List<Body> bodies, WeldResult weld, int driverSeatId,
+        private Machine CreateMachine(List<int> members, List<Body> bodies, WeldResult weld,
             Dictionary<int, GameObject> partObjects, BuildModel model, string name)
         {
-            // Is the driver's seat in this machine?
+            // The seats on this machine. The first one (lowest id) drives it.
+            var machineSeats = new List<(int id, Transform seat)>();
             Transform seat = null;
             Body seatBody = bodies[members[0]];
-            if (driverSeatId != 0 && weld.GroupOf.TryGetValue(driverSeatId, out int seatGroup) && members.Contains(seatGroup))
+            foreach (int group in members)
             {
-                seat = partObjects[driverSeatId].transform;
-                seatBody = bodies[seatGroup];
+                foreach (PlacedPart part in weld.Groups[group])
+                {
+                    if (!model.Catalog.TryGet(part.PartId, out PartDefinition definition) || definition.Function != PartFunction.Seat) continue;
+                    if (!partObjects.TryGetValue(part.Id, out GameObject seatObject)) continue;
+                    machineSeats.Add((part.Id, seatObject.transform));
+                }
+            }
+            machineSeats.Sort((a, b) => a.id.CompareTo(b.id));
+            if (machineSeats.Count > 0)
+            {
+                seat = machineSeats[0].seat;
+                seatBody = bodies[weld.GroupOf[machineSeats[0].id]];
             }
 
             // Whole-machine numbers: total mass, balance point, number of wheels.
@@ -323,7 +338,12 @@ namespace SkyForge.Vehicles
             var machineObject = new GameObject(name);
             machineObject.transform.SetParent(transform, false);
             var machine = machineObject.AddComponent<Machine>();
-            machine.Init(machineBodies, seat, seatBody.Controller, controls);
+            machine.Init(machineBodies, machineSeats, seatBody.Controller, controls);
+            foreach (var (id, seatTransform) in machineSeats)
+            {
+                seats[id] = (machine, seatTransform);
+                seatIds.Add(id);
+            }
             return machine;
         }
     }

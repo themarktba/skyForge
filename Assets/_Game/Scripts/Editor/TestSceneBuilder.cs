@@ -146,6 +146,8 @@ namespace SkyForge.EditorTools
             syncObject.AddComponent<NetworkObject>();
             var sync = syncObject.AddComponent<NetworkBuildSync>();
             SetReferences(sync, ("controller", controller));
+            var driveSync = syncObject.AddComponent<NetworkDriveSync>();
+            SetReferences(driveSync, ("modes", modes));
 
             var hudObject = new GameObject("BuildHUD");
             var document = hudObject.AddComponent<UIDocument>();

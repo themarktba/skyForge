@@ -8,27 +8,31 @@ namespace SkyForge.Vehicles
     /// A set of rigid bodies joined by hinges / motors: one "machine" the player controls as a whole.
     /// (A build without joints is just one body, and so one machine.)
     ///
-    /// If the machine has the driver's seat, this reads all of its controls:
+    /// A machine with a seat can be driven. Whoever sits in its first seat controls:
     ///   - the Drive keys (W/S, A/D, Space) for every wheel on every body,
     ///   - each thruster's / propeller's / hinge's / motor's / flap's own keys, as set with the Configure tool,
     ///   - R to flip the whole machine upright.
-    /// Parts that aren't connected to the seat can't be controlled.
+    /// Parts that aren't connected to a seat can't be controlled.
+    ///
+    /// Where the controls come from is set by <see cref="InputMode"/>: your own keyboard, another player
+    /// (co-op: the host drives a guest's machine with the keys the guest sends), or nobody.
     /// </summary>
     public class Machine : MonoBehaviour
     {
+        public enum InputSource { None, Local, Remote }
+
         private const float FallLimit = -30f; // below this height the machine is put back where it started
 
         private readonly List<VehicleController> bodies = new List<VehicleController>();
         private readonly List<(Vector3 position, Quaternion rotation)> spawnPoses = new List<(Vector3, Quaternion)>();
-        private readonly List<(Thruster thruster, InputAction key)> thrusters = new List<(Thruster, InputAction)>();
-        private readonly List<(JointActuator actuator, InputAction plus, InputAction minus)> actuators =
-            new List<(JointActuator, InputAction, InputAction)>();
-        private readonly List<(Propeller propeller, InputAction forward, InputAction reverse)> propellers =
-            new List<(Propeller, InputAction, InputAction)>();
-        private readonly List<(Flap flap, InputAction firstKey, InputAction secondKey)> flaps =
-            new List<(Flap, InputAction, InputAction)>();
-        private readonly List<InputAction> ownedActions = new List<InputAction>();
+        // Each part remembers its key "slots": positions in keySlots (and bits in DriveInput.Keys). -1 = no key.
+        private readonly List<(Thruster thruster, int key)> thrusters = new List<(Thruster, int)>();
+        private readonly List<(JointActuator actuator, int plus, int minus)> actuators = new List<(JointActuator, int, int)>();
+        private readonly List<(Propeller propeller, int forward, int reverse)> propellers = new List<(Propeller, int, int)>();
+        private readonly List<(Flap flap, int firstKey, int secondKey)> flaps = new List<(Flap, int, int)>();
+        private readonly List<InputAction> keySlots = new List<InputAction>();
         private readonly List<string> keyHints = new List<string>();
+        private readonly List<int> seatIds = new List<int>();
 
         /// <summary>Short "part: keys" lines for the HUD, e.g. "Hinge: E / Q".</summary>
         public IReadOnlyList<string> KeyHints => keyHints;
@@ -36,10 +40,15 @@ namespace SkyForge.Vehicles
         private VehicleController seatBody;
         private InputActionMap driveMap;
         private InputAction throttleAction, steerAction, handbrakeAction, resetAction;
+        private byte localResetCount;
+        private byte lastResetCount;
+        private InputSource lastSource;
 
-        /// <summary>True for the machine with the driver's seat (the one you control).</summary>
-        public bool HasDriver { get; private set; }
-        /// <summary>The seat (or the first body, if there is no seat): the camera follows it.</summary>
+        /// <summary>True if the machine has a seat, so someone can drive it.</summary>
+        public bool CanBeDriven { get; private set; }
+        /// <summary>The seats on this machine (part ids, lowest first). The first one drives.</summary>
+        public IReadOnlyList<int> SeatIds => seatIds;
+        /// <summary>The driving seat (or the first body, if there is no seat): the camera follows it.</summary>
         public Transform Seat { get; private set; }
         public IReadOnlyList<VehicleController> Bodies => bodies;
         public int ThrusterCount => thrusters.Count;
@@ -47,20 +56,41 @@ namespace SkyForge.Vehicles
         public int PropellerCount => propellers.Count;
         public int FlapCount => flaps.Count;
 
+        /// <summary>Where the controls come from (only for a machine that can be driven).</summary>
+        public InputSource InputMode { get; set; } = InputSource.None;
+        /// <summary>The controls to use while <see cref="InputMode"/> is Remote.</summary>
+        public DriveInput RemoteInput { get; set; }
+        /// <summary>The controls used this frame (whatever their source).</summary>
+        public DriveInput CurrentInput { get; private set; }
+        /// <summary>
+        /// False on a co-op guest: the host runs the physics and sends where every body is, so this copy
+        /// only shows the machine (flaps tilt, propellers spin) and never moves or resets it itself.
+        /// </summary>
+        public bool Simulate { get; set; } = true;
+
         public Vector3 Forward => seatBody != null ? seatBody.Forward : Vector3.forward;
         public float ForwardSpeed => seatBody != null ? seatBody.ForwardSpeed : 0f;
 
-        /// <param name="seat">The driver's seat, or null if nobody drives this machine.</param>
-        /// <param name="seatBodyController">The body the seat is welded to (or the first body).</param>
-        public void Init(IEnumerable<VehicleController> machineBodies, Transform seat, VehicleController seatBodyController, InputActionAsset controls)
+        /// <param name="seats">The seats on this machine (id and object), or none.</param>
+        /// <param name="seatBodyController">The body the driving seat is welded to (or the first body).</param>
+        public void Init(IEnumerable<VehicleController> machineBodies, IEnumerable<(int id, Transform seat)> seats,
+            VehicleController seatBodyController, InputActionAsset controls)
         {
             bodies.AddRange(machineBodies);
             foreach (VehicleController body in bodies) spawnPoses.Add((body.transform.position, body.transform.rotation));
             seatBody = seatBodyController;
-            HasDriver = seat != null;
-            Seat = seat != null ? seat : seatBody.transform;
 
-            if (HasDriver && controls != null)
+            Transform drivingSeat = null;
+            foreach (var (id, seat) in seats)
+            {
+                if (seatIds.Count == 0 || id < seatIds[0]) drivingSeat = seat;
+                seatIds.Add(id);
+            }
+            seatIds.Sort();
+            CanBeDriven = seatIds.Count > 0;
+            Seat = drivingSeat != null ? drivingSeat : seatBody.transform;
+
+            if (CanBeDriven && controls != null)
             {
                 driveMap = controls.FindActionMap("Drive", throwIfNotFound: true);
                 throttleAction = driveMap.FindAction("Throttle", true);
@@ -73,26 +103,26 @@ namespace SkyForge.Vehicles
 
         public void AddThruster(Thruster thruster, string binding, string label)
         {
-            thrusters.Add((thruster, HasDriver ? CreateKey(binding) : null));
-            if (HasDriver) AddHint($"{label}: {KeyName(binding)}");
+            thrusters.Add((thruster, CreateKey(binding)));
+            if (CanBeDriven) AddHint($"{label}: {KeyName(binding)}");
         }
 
         public void AddActuator(JointActuator actuator, string plusBinding, string minusBinding, string label)
         {
-            actuators.Add((actuator, HasDriver ? CreateKey(plusBinding) : null, HasDriver ? CreateKey(minusBinding) : null));
-            if (HasDriver) AddHint($"{label}: {KeyName(plusBinding)} / {KeyName(minusBinding)}");
+            actuators.Add((actuator, CreateKey(plusBinding), CreateKey(minusBinding)));
+            if (CanBeDriven) AddHint($"{label}: {KeyName(plusBinding)} / {KeyName(minusBinding)}");
         }
 
         public void AddPropeller(Propeller propeller, string forwardBinding, string reverseBinding, string label)
         {
-            propellers.Add((propeller, HasDriver ? CreateKey(forwardBinding) : null, HasDriver ? CreateKey(reverseBinding) : null));
-            if (HasDriver) AddHint($"{label}: {KeyName(forwardBinding)} / {KeyName(reverseBinding)}");
+            propellers.Add((propeller, CreateKey(forwardBinding), CreateKey(reverseBinding)));
+            if (CanBeDriven) AddHint($"{label}: {KeyName(forwardBinding)} / {KeyName(reverseBinding)}");
         }
 
         public void AddFlap(Flap flap, string firstBinding, string secondBinding, string label)
         {
-            flaps.Add((flap, HasDriver ? CreateKey(firstBinding) : null, HasDriver ? CreateKey(secondBinding) : null));
-            if (!HasDriver) return;
+            flaps.Add((flap, CreateKey(firstBinding), CreateKey(secondBinding)));
+            if (!CanBeDriven) return;
             string keys = $"{KeyName(firstBinding)} / {KeyName(secondBinding)}";
             // If the same keys already steer the nose, a plain "tilt" line for them would only confuse.
             string tiltHint = $"{label} tilt: {keys}";
@@ -126,65 +156,99 @@ namespace SkyForge.Vehicles
                 InputControlPath.HumanReadableStringOptions.OmitDevice | InputControlPath.HumanReadableStringOptions.UseShortNames);
         }
 
-        /// <summary>A one-key action for a part's binding (e.g. "&lt;Keyboard&gt;/e").</summary>
-        private InputAction CreateKey(string binding)
+        /// <summary>
+        /// A one-key action for a part's binding (e.g. "&lt;Keyboard&gt;/e"). Returns its slot, or -1.
+        /// Every player builds the same machine the same way, so the slots match on every computer.
+        /// </summary>
+        private int CreateKey(string binding)
         {
-            if (string.IsNullOrEmpty(binding)) return null;
+            if (!CanBeDriven || string.IsNullOrEmpty(binding) || keySlots.Count >= DriveInput.MaxKeys) return -1;
             var action = new InputAction(type: InputActionType.Button, binding: binding);
             action.Enable();
-            ownedActions.Add(action);
-            return action;
+            keySlots.Add(action);
+            return keySlots.Count - 1;
         }
 
         private void OnDestroy()
         {
             driveMap?.Disable();
             // Actions we created ourselves must be disposed, or they keep listening to the keyboard.
-            foreach (InputAction action in ownedActions)
+            foreach (InputAction action in keySlots)
             {
                 action.Disable();
                 action.Dispose();
             }
-            ownedActions.Clear();
+            keySlots.Clear();
+        }
+
+        /// <summary>What this computer's keyboard / gamepad says right now.</summary>
+        public DriveInput ReadLocalInput()
+        {
+            var input = new DriveInput();
+            if (!CanBeDriven || throttleAction == null) return input;
+            input.Throttle = throttleAction.ReadValue<float>();
+            input.Steer = steerAction.ReadValue<float>();
+            input.Brake = handbrakeAction.IsPressed() ? 1f : 0f;
+            if (resetAction.WasPressedThisFrame()) localResetCount++;
+            input.ResetCount = localResetCount;
+            for (int i = 0; i < keySlots.Count; i++) input.SetKey(i, keySlots[i].IsPressed());
+            return input;
         }
 
         private void Update()
         {
-            foreach (VehicleController body in bodies)
+            if (Simulate)
             {
-                if (body != null && body.transform.position.y < FallLimit)
+                foreach (VehicleController body in bodies)
                 {
-                    ResetToSpawn();
-                    break;
+                    if (body != null && body.transform.position.y < FallLimit)
+                    {
+                        ResetToSpawn();
+                        break;
+                    }
                 }
             }
-            if (!HasDriver) return;
+            if (!CanBeDriven) return;
 
-            float throttle = throttleAction.ReadValue<float>();
-            float steer = steerAction.ReadValue<float>();
-            float brake = handbrakeAction.IsPressed() ? 1f : 0f;
-            foreach (VehicleController body in bodies) body.SetDriveInput(throttle, steer, brake);
+            InputSource source = InputMode;
+            DriveInput input = source == InputSource.Local ? ReadLocalInput()
+                : source == InputSource.Remote ? RemoteInput
+                : new DriveInput { ResetCount = lastResetCount };
+            // A new source counts its R presses from its own number: no flip just for switching.
+            if (source != lastSource) lastResetCount = input.ResetCount;
+            lastSource = source;
+            CurrentInput = input;
+            Apply(input);
 
-            foreach (var (thruster, key) in thrusters) thruster.Amount = key != null && key.IsPressed() ? 1f : 0f;
+            if (input.ResetCount != lastResetCount)
+            {
+                lastResetCount = input.ResetCount;
+                if (Simulate) FlipUpright();
+            }
+        }
+
+        /// <summary>Passes the controls on to the wheels and parts.</summary>
+        private void Apply(DriveInput input)
+        {
+            float steer = input.Steer;
+            foreach (VehicleController body in bodies) body.SetDriveInput(input.Throttle, steer, input.Brake);
+
+            foreach (var (thruster, key) in thrusters) thruster.Amount = input.IsKeyDown(key) ? 1f : 0f;
             foreach (var (actuator, plus, minus) in actuators)
             {
-                float input = (plus != null && plus.IsPressed() ? 1f : 0f) - (minus != null && minus.IsPressed() ? 1f : 0f);
-                if (actuator.FollowSteering) input += steer; // rudders and steered axles
-                actuator.Input = Mathf.Clamp(input, -1f, 1f);
+                float value = (input.IsKeyDown(plus) ? 1f : 0f) - (input.IsKeyDown(minus) ? 1f : 0f);
+                if (actuator.FollowSteering) value += steer; // rudders and steered axles
+                actuator.Input = Mathf.Clamp(value, -1f, 1f);
             }
-
             foreach (var (propeller, forwardKey, reverseKey) in propellers)
             {
-                propeller.Input = (forwardKey != null && forwardKey.IsPressed() ? 1f : 0f) - (reverseKey != null && reverseKey.IsPressed() ? 1f : 0f);
+                propeller.Input = (input.IsKeyDown(forwardKey) ? 1f : 0f) - (input.IsKeyDown(reverseKey) ? 1f : 0f);
             }
-
             foreach (var (flap, firstKey, secondKey) in flaps)
             {
-                flap.Keys = (firstKey != null && firstKey.IsPressed() ? 1f : 0f) - (secondKey != null && secondKey.IsPressed() ? 1f : 0f);
+                flap.Keys = (input.IsKeyDown(firstKey) ? 1f : 0f) - (input.IsKeyDown(secondKey) ? 1f : 0f);
                 flap.Turn = -steer; // A (steer -1) = turn left
             }
-
-            if (resetAction.WasPressedThisFrame()) FlipUpright();
         }
 
         /// <summary>
