@@ -12,7 +12,7 @@ namespace SkyForge.Networking
     /// It sits on a NetworkObject placed in the scene, so it exists on every player as soon as they connect.
     ///   - On the host: every connected player gets the build and every change.
     ///   - On a client: its own changes go to the host; the host's copy wins whenever two changes clash.
-    /// Drive mode stays local for now: each player drives their own copy of the build.
+    /// The part limit is the host's (see hostPartLimit).
     /// </summary>
     public class NetworkBuildSync : NetworkBehaviour
     {
@@ -22,6 +22,10 @@ namespace SkyForge.Networking
         private BuildSyncClient client;
         // Players in the game, including the host (kept by the host, read by everyone).
         private readonly NetworkVariable<int> playerCount = new NetworkVariable<int>(1);
+        // The host's part limit (250 on a phone, 500 on a PC). Everyone in the game uses it, so a part
+        // the host accepts is never refused by a guest.
+        private readonly NetworkVariable<int> hostPartLimit = new NetworkVariable<int>(0);
+        private int ownPartLimit; // a guest's own limit, given back when it leaves
 
         /// <summary>True on a client in a game (not the host, not playing alone).</summary>
         public bool IsGuest => IsSpawned && !IsServer;
@@ -46,6 +50,7 @@ namespace SkyForge.Networking
                 NetworkManager.OnClientConnectedCallback += OnClientConnected;
                 NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
                 UpdatePlayerCount();
+                hostPartLimit.Value = Model.Rules.MaxParts;
             }
             else
             {
@@ -53,6 +58,9 @@ namespace SkyForge.Networking
                 Model.SetIdBlock((int)(NetworkManager.LocalClientId % 2000));
                 client = new BuildSyncClient(Model, SendToHost);
                 client.BuildReplaced += OnBuildReplaced;
+                ownPartLimit = Model.Rules.MaxParts;
+                hostPartLimit.OnValueChanged += OnHostPartLimitChanged;
+                if (hostPartLimit.Value > 0) Model.SetPartLimit(hostPartLimit.Value);
             }
             playerCount.OnValueChanged += OnPlayerCountChanged;
             StateChanged?.Invoke();
@@ -77,6 +85,8 @@ namespace SkyForge.Networking
                 client.Dispose();
                 client = null;
                 Model.SetIdBlock(0);
+                hostPartLimit.OnValueChanged -= OnHostPartLimitChanged;
+                Model.SetPartLimit(ownPartLimit);
             }
             playerCount.OnValueChanged -= OnPlayerCountChanged;
             StateChanged?.Invoke();
@@ -110,6 +120,11 @@ namespace SkyForge.Networking
         }
 
         private void OnPlayerCountChanged(int previous, int current) => StateChanged?.Invoke();
+
+        private void OnHostPartLimitChanged(int previous, int current)
+        {
+            if (current > 0) Model.SetPartLimit(current);
+        }
 
         private void OnBuildReplaced()
         {

@@ -21,6 +21,8 @@ namespace SkyForge.Core
         [Header("Input")]
         [Tooltip("The SkyForgeControls asset. Uses the 'Camera' action map.")]
         [SerializeField] private InputActionAsset controls;
+        [Tooltip("Optional: finger gestures (one finger = orbit, pinch = zoom, two fingers = pan).")]
+        [SerializeField] private TouchGestures touch;
 
         [Header("Start view")]
         [SerializeField] private Vector3 focusPoint = Vector3.zero;
@@ -156,7 +158,29 @@ namespace SkyForge.Core
         {
             ReadMouse();
             ReadGamepad();
+            ReadTouch();
             if (IsFollowing) UpdateFollow();
+        }
+
+        private void ReadTouch()
+        {
+            if (touch == null) return;
+
+            // Dragging across the whole screen width turns the camera about 270 degrees.
+            float degreesPerPixel = 270f / Mathf.Max(1, Screen.width);
+            Vector2 orbit = touch.OrbitDelta;
+            if (orbit != Vector2.zero) Orbit(orbit.x * degreesPerPixel, -orbit.y * degreesPerPixel);
+
+            // Pinching changes the distance by the same factor the fingers moved.
+            if (!Mathf.Approximately(touch.ZoomFactor, 1f))
+                targetDistance = Mathf.Clamp(targetDistance * touch.ZoomFactor, minDistance, maxDistance);
+
+            // Two fingers drag the world along with them (not while following a vehicle).
+            if (touch.PanDelta != Vector2.zero && !IsFollowing)
+            {
+                float worldPerPixel = 2f * targetDistance / Mathf.Max(1, Screen.height);
+                Pan(-touch.PanDelta * worldPerPixel);
+            }
         }
 
         private void UpdateFollow()

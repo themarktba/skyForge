@@ -104,6 +104,7 @@ namespace SkyForge.EditorTools
         private static void CreateBuildSystem(PartCatalog catalog, BuildZone zone, Camera camera)
         {
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
+            var touch = camera.GetComponent<TouchGestures>();
 
             var viewObject = new GameObject("Build");
             var view = viewObject.AddComponent<BuildView>();
@@ -119,7 +120,7 @@ namespace SkyForge.EditorTools
             var controller = builderObject.AddComponent<BuildController>();
             SetReferences(controller,
                 ("controls", controls), ("catalog", catalog), ("zone", zone),
-                ("view", view), ("ghost", ghost), ("viewCamera", camera));
+                ("view", view), ("ghost", ghost), ("viewCamera", camera), ("touch", touch));
 
             // Drive mode: turns the build into vehicles and switches between the two modes.
             var spawnerObject = new GameObject("Vehicles");
@@ -159,6 +160,7 @@ namespace SkyForge.EditorTools
                 ("balance", balance),
                 ("session", session),
                 ("sync", sync),
+                ("touch", touch),
                 ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
         }
 
@@ -390,6 +392,8 @@ namespace SkyForge.EditorTools
             cameraObject.transform.SetPositionAndRotation(rotation * Vector3.back * 40f, rotation);
 
             var orbit = cameraObject.AddComponent<OrbitCamera>();
+            // Finger gestures (phones and tablets), read by the camera, the build tools and the HUD.
+            var touch = cameraObject.AddComponent<TouchGestures>();
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null)
             {
@@ -397,7 +401,7 @@ namespace SkyForge.EditorTools
                 return camera;
             }
 
-            SetReferences(orbit, ("controls", controls));
+            SetReferences(orbit, ("controls", controls), ("touch", touch));
             return camera;
         }
 

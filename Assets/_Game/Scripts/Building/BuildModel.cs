@@ -17,6 +17,8 @@ namespace SkyForge.Building
         public event Action<PlacedPart> PartChanged;
         /// <summary>Raised after <see cref="Clear"/> (a new build or a loaded one replaces everything).</summary>
         public event Action Cleared;
+        /// <summary>Raised when the part limit changes (co-op: everyone uses the host's limit).</summary>
+        public event Action RulesChanged;
 
         /// <summary>
         /// In co-op every player hands out ids from their own block, so two players placing a part at the
@@ -32,7 +34,7 @@ namespace SkyForge.Building
         private int nextId = 1;
         private int firstId = 1; // first id of our block
 
-        public BuildRules Rules { get; }
+        public BuildRules Rules { get; private set; }
         public PartCatalog Catalog => catalog;
         public int Count => parts.Count;
         public IEnumerable<PlacedPart> Parts => parts.Values;
@@ -44,6 +46,17 @@ namespace SkyForge.Building
         }
 
         public int AllocateId() => nextId++;
+
+        /// <summary>
+        /// Changes how many parts the build may have. Parts already placed stay, even above the new limit:
+        /// only new ones are refused.
+        /// </summary>
+        public void SetPartLimit(int maxParts)
+        {
+            if (maxParts == Rules.MaxParts) return;
+            Rules = new BuildRules(Rules.Zone, maxParts);
+            RulesChanged?.Invoke();
+        }
 
         /// <summary>Switches to another id block (see <see cref="IdBlockSize"/>). New ids continue after the
         /// highest id already used in that block.</summary>

@@ -12,6 +12,7 @@ namespace SkyForge.Vehicles
     ///   - the Drive keys (W/S, A/D, Space) for every wheel on every body,
     ///   - each thruster's / propeller's / hinge's / motor's / flap's own keys, as set with the Configure tool,
     ///   - R to flip the whole machine upright.
+    /// On a phone the same controls come from the on-screen stick and buttons (<see cref="TouchDriveControls"/>).
     /// Parts that aren't connected to a seat can't be controlled.
     ///
     /// Where the controls come from is set by <see cref="InputMode"/>: your own keyboard, another player
@@ -31,16 +32,25 @@ namespace SkyForge.Vehicles
         private readonly List<(Propeller propeller, int forward, int reverse)> propellers = new List<(Propeller, int, int)>();
         private readonly List<(Flap flap, int firstKey, int secondKey)> flaps = new List<(Flap, int, int)>();
         private readonly List<InputAction> keySlots = new List<InputAction>();
+        private readonly List<string> keyBindings = new List<string>(); // the binding of each slot
+        private readonly List<(string binding, string label)> touchButtons = new List<(string, string)>();
         private readonly List<string> keyHints = new List<string>();
         private readonly List<int> seatIds = new List<int>();
 
         /// <summary>Short "part: keys" lines for the HUD, e.g. "Hinge: E / Q".</summary>
         public IReadOnlyList<string> KeyHints => keyHints;
 
+        /// <summary>
+        /// The on-screen buttons this machine needs on a phone: one per part key that the stick and
+        /// Brake button don't already cover. Label = key and part, e.g. "E\nHinge +".
+        /// </summary>
+        public IReadOnlyList<(string binding, string label)> TouchButtons => touchButtons;
+
         private VehicleController seatBody;
         private InputActionMap driveMap;
         private InputAction throttleAction, steerAction, handbrakeAction, resetAction;
         private byte localResetCount;
+        private int lastTouchFlips = -1;
         private byte lastResetCount;
         private InputSource lastSource;
 
@@ -103,25 +113,25 @@ namespace SkyForge.Vehicles
 
         public void AddThruster(Thruster thruster, string binding, string label)
         {
-            thrusters.Add((thruster, CreateKey(binding)));
+            thrusters.Add((thruster, CreateKey(binding, label)));
             if (CanBeDriven) AddHint($"{label}: {KeyName(binding)}");
         }
 
         public void AddActuator(JointActuator actuator, string plusBinding, string minusBinding, string label)
         {
-            actuators.Add((actuator, CreateKey(plusBinding), CreateKey(minusBinding)));
+            actuators.Add((actuator, CreateKey(plusBinding, label + " +"), CreateKey(minusBinding, label + " -")));
             if (CanBeDriven) AddHint($"{label}: {KeyName(plusBinding)} / {KeyName(minusBinding)}");
         }
 
         public void AddPropeller(Propeller propeller, string forwardBinding, string reverseBinding, string label)
         {
-            propellers.Add((propeller, CreateKey(forwardBinding), CreateKey(reverseBinding)));
+            propellers.Add((propeller, CreateKey(forwardBinding, label + " +"), CreateKey(reverseBinding, label + " -")));
             if (CanBeDriven) AddHint($"{label}: {KeyName(forwardBinding)} / {KeyName(reverseBinding)}");
         }
 
         public void AddFlap(Flap flap, string firstBinding, string secondBinding, string label)
         {
-            flaps.Add((flap, CreateKey(firstBinding), CreateKey(secondBinding)));
+            flaps.Add((flap, CreateKey(firstBinding, label + " +"), CreateKey(secondBinding, label + " -")));
             if (!CanBeDriven) return;
             string keys = $"{KeyName(firstBinding)} / {KeyName(secondBinding)}";
             // If the same keys already steer the nose, a plain "tilt" line for them would only confuse.
@@ -160,13 +170,23 @@ namespace SkyForge.Vehicles
         /// A one-key action for a part's binding (e.g. "&lt;Keyboard&gt;/e"). Returns its slot, or -1.
         /// Every player builds the same machine the same way, so the slots match on every computer.
         /// </summary>
-        private int CreateKey(string binding)
+        private int CreateKey(string binding, string label)
         {
             if (!CanBeDriven || string.IsNullOrEmpty(binding) || keySlots.Count >= DriveInput.MaxKeys) return -1;
             var action = new InputAction(type: InputActionType.Button, binding: binding);
             action.Enable();
             keySlots.Add(action);
+            keyBindings.Add(binding);
+            AddTouchButton(binding, label);
             return keySlots.Count - 1;
+        }
+
+        /// <summary>One on-screen button per key (parts sharing a key share the button).</summary>
+        private void AddTouchButton(string binding, string label)
+        {
+            if (TouchDriveControls.StickDirectionOf(binding) != TouchDriveControls.StickDirection.None) return;
+            if (touchButtons.Exists(b => b.binding == binding)) return;
+            touchButtons.Add((binding, $"{KeyName(binding)}\n<size=75%>{label}</size>"));
         }
 
         private void OnDestroy()
@@ -186,12 +206,19 @@ namespace SkyForge.Vehicles
         {
             var input = new DriveInput();
             if (!CanBeDriven || throttleAction == null) return input;
-            input.Throttle = throttleAction.ReadValue<float>();
-            input.Steer = steerAction.ReadValue<float>();
-            input.Brake = handbrakeAction.IsPressed() ? 1f : 0f;
+            // Keyboard / gamepad and the on-screen controls add up.
+            input.Throttle = Mathf.Clamp(throttleAction.ReadValue<float>() + TouchDriveControls.Throttle, -1f, 1f);
+            input.Steer = Mathf.Clamp(steerAction.ReadValue<float>() + TouchDriveControls.Steer, -1f, 1f);
+            input.Brake = Mathf.Max(handbrakeAction.IsPressed() ? 1f : 0f, TouchDriveControls.Brake);
+
             if (resetAction.WasPressedThisFrame()) localResetCount++;
+            // A tap on the Flip button counts like R (only taps made while we're reading).
+            if (lastTouchFlips >= 0 && TouchDriveControls.FlipPresses != lastTouchFlips) localResetCount++;
+            lastTouchFlips = TouchDriveControls.FlipPresses;
             input.ResetCount = localResetCount;
-            for (int i = 0; i < keySlots.Count; i++) input.SetKey(i, keySlots[i].IsPressed());
+
+            for (int i = 0; i < keySlots.Count; i++)
+                input.SetKey(i, keySlots[i].IsPressed() || TouchDriveControls.IsDown(keyBindings[i]));
             return input;
         }
 

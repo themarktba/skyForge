@@ -5,6 +5,7 @@ using SkyForge.Networking;
 using SkyForge.Parts;
 using SkyForge.Saving;
 using SkyForge.VehiclePhysics;
+using SkyForge.Vehicles;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -16,6 +17,8 @@ namespace SkyForge.UI
     /// undo/redo + status + part count + Builds + Drive along the top.
     /// Drive mode: a small bar with the speed, the controls and a button back to building.
     /// The layout is created in code; the look comes from BuildHud.uss.
+    /// On a phone or tablet (or as soon as a finger touches the screen) the root gets the "touch" class:
+    /// bigger buttons, rotate buttons instead of R / T / F, and a stick plus buttons for driving.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public class BuildHud : MonoBehaviour
@@ -25,6 +28,8 @@ namespace SkyForge.UI
         [SerializeField] private BalanceMarkers balance;
         [SerializeField] private MultiplayerSession session;
         [SerializeField] private NetworkBuildSync sync;
+        [Tooltip("Optional: finger gestures. The HUD tells it which touches land on buttons.")]
+        [SerializeField] private TouchGestures touch;
         [SerializeField] private StyleSheet styleSheet;
 
         // Our own starter palette. A full colour picker can come later.
@@ -53,6 +58,11 @@ namespace SkyForge.UI
         private readonly List<VisualElement> buildPanels = new List<VisualElement>();
         private VisualElement drivePanel;
         private Label liftLegend, balanceHint;
+        private VisualElement hudBox;
+        private TouchDrivePanel touchDrive;
+        private bool touchMode;
+        private Rect lastSafeArea;
+        private Vector2Int lastScreenSize;
 
         // UIDocument creates its root in OnEnable, so we build our UI in Start (runs after every OnEnable).
         private void Start()
@@ -64,6 +74,7 @@ namespace SkyForge.UI
             controller.StateChanged += Refresh;
             controller.IsPointerOverUI = IsOverUI;
             controller.IsKeyboardCaptured = IsTyping;
+            if (touch != null) touch.IsOverUI = IsOverUI;
             modes.IsKeyboardCaptured = IsTyping;
             modes.ModeChanged += OnModeChanged;
             modes.SeatChanged += RefreshDriveInfo;
@@ -75,6 +86,8 @@ namespace SkyForge.UI
 
         private void Update()
         {
+            UpdateTouchMode();
+            UpdateSafeArea();
             if (modes.Mode != GameMode.Drive) return;
             var riding = modes.Riding;
             float kmh = riding != null ? Mathf.Abs(riding.ForwardSpeed) * 3.6f : 0f;
@@ -87,6 +100,7 @@ namespace SkyForge.UI
             controller.StateChanged -= Refresh;
             if (controller.IsPointerOverUI == IsOverUI) controller.IsPointerOverUI = null;
             if (controller.IsKeyboardCaptured == IsTyping) controller.IsKeyboardCaptured = null;
+            if (touch != null && touch.IsOverUI == IsOverUI) touch.IsOverUI = null;
             if (modes != null)
             {
                 modes.ModeChanged -= OnModeChanged;
@@ -100,6 +114,7 @@ namespace SkyForge.UI
         {
             root.Clear();
             var hud = AddContainer(root, "hud");
+            hudBox = hud;
 
             // Top bar: undo / redo, status, part counter.
             var top = AddPanel(hud, "top-bar");
@@ -136,8 +151,17 @@ namespace SkyForge.UI
             {
                 var hint = new Label(line);
                 hint.AddToClassList("hint");
+                hint.AddToClassList("desktop-only");
                 tools.Add(hint);
             }
+            // On a touchscreen there are no R / T / F keys: buttons instead.
+            var rotateRow = new VisualElement();
+            rotateRow.AddToClassList("row");
+            rotateRow.AddToClassList("touch-only");
+            tools.Add(rotateRow);
+            AddButton(rotateRow, "Turn", "Turn the part", () => controller.Rotate(RotateAxis.Turn), "rotate-button");
+            AddButton(rotateRow, "Tilt", "Tilt the part", () => controller.Rotate(RotateAxis.Tilt), "rotate-button");
+            AddButton(rotateRow, "Roll", "Roll the part", () => controller.Rotate(RotateAxis.Roll), "rotate-button");
             buildPanels.Add(tools);
 
             // Configure window: opens when a part is clicked with the Configure tool.
@@ -145,12 +169,21 @@ namespace SkyForge.UI
             controller.ConfigureRequested += configPanel.Open;
 
             // Bottom: parts from the catalog.
+            // Bottom: parts from the catalog (scrolls sideways when they don't all fit).
             var parts = AddPanel(hud, "part-bar");
+            var partScroll = new ScrollView(ScrollViewMode.Horizontal)
+            {
+                horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+                verticalScrollerVisibility = ScrollerVisibility.Hidden,
+                touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped,
+            };
+            partScroll.AddToClassList("part-scroll");
+            parts.Add(partScroll);
             foreach (PartDefinition part in controller.Catalog.Parts)
             {
                 if (part == null) continue;
                 PartDefinition captured = part;
-                partButtons[part] = AddButton(parts, part.DisplayName, part.DisplayName,
+                partButtons[part] = AddButton(partScroll, part.DisplayName, part.DisplayName,
                     () => controller.SelectPart(captured), "part-button");
             }
             buildPanels.Add(parts);
@@ -170,6 +203,42 @@ namespace SkyForge.UI
 
             BuildBalancePanel(hud);
             BuildDrivePanel(hud);
+            touchDrive = new TouchDrivePanel(hud);
+        }
+
+        // ---------- Phones and tablets ----------
+
+        /// <summary>Switches the touch layout on for phones, or when a finger is used (and off again for the mouse).</summary>
+        private void UpdateTouchMode()
+        {
+            bool wanted = Application.isMobilePlatform || (touch != null && touch.IsTouching);
+            if (wanted == touchMode) return;
+            touchMode = wanted;
+            root.EnableInClassList("touch", touchMode);
+            RefreshDriveInfo();
+        }
+
+        /// <summary>
+        /// Keeps the HUD inside the "safe area": away from notches, rounded corners and the home bar.
+        /// </summary>
+        private void UpdateSafeArea()
+        {
+            Rect safe = Screen.safeArea;
+            var size = new Vector2Int(Screen.width, Screen.height);
+            if (safe == lastSafeArea && size == lastScreenSize) return;
+            IPanel panel = root?.panel;
+            if (panel == null || hudBox == null) return;
+            lastSafeArea = safe;
+            lastScreenSize = size;
+
+            // Screen y = 0 is the bottom; panel y = 0 is the top.
+            Vector2 topLeft = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(safe.xMin, Screen.height - safe.yMax));
+            Vector2 bottomRight = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(safe.xMax, Screen.height - safe.yMin));
+            Vector2 full = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(Screen.width, Screen.height));
+            hudBox.style.left = topLeft.x;
+            hudBox.style.top = topLeft.y;
+            hudBox.style.right = full.x - bottomRight.x;
+            hudBox.style.bottom = full.y - bottomRight.y;
         }
 
         /// <summary>Top right: what the two markers mean, and whether the plane is balanced.</summary>
@@ -230,6 +299,7 @@ namespace SkyForge.UI
             row.Add(speedLabel);
             var keys = new Label("W/S  drive     A/D  steer     Space  brake     R  flip upright     C  change seat");
             keys.AddToClassList("drive-keys");
+            keys.AddToClassList("desktop-only");
             row.Add(keys);
 
             var seatRow = new VisualElement();
@@ -243,6 +313,7 @@ namespace SkyForge.UI
 
             partKeysLabel = new Label();
             partKeysLabel.AddToClassList("part-keys");
+            partKeysLabel.AddToClassList("desktop-only"); // on a phone the part buttons have their own labels
             drivePanel.Add(partKeysLabel);
 
             driveMessage = new Label();
@@ -268,8 +339,10 @@ namespace SkyForge.UI
         /// <summary>Drive bar: which seat you're in, and the keys of the machine you drive.</summary>
         private void RefreshDriveInfo()
         {
+            touchDrive?.Show(touchMode && modes.Mode == GameMode.Drive && modes.Driven != null);
             if (modes.Mode != GameMode.Drive) return;
             var driven = modes.Driven;
+            touchDrive?.SetMachine(driven);
             bool driving = driven != null;
             bool hasPartKeys = driving && driven.KeyHints.Count > 0;
             partKeysLabel.text = hasPartKeys ? string.Join("      ", driven.KeyHints) : "";

@@ -1,4 +1,5 @@
 using System;
+using SkyForge.Core;
 using SkyForge.Parts;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,6 +12,7 @@ namespace SkyForge.Building
     ///
     /// Keys: 1/2/3/4 = Place/Delete/Paint/Configure, R/T/F = turn/tilt/roll (hold Shift to reverse),
     ///       Ctrl+Z = undo, Ctrl+Y = redo, left click = use tool.
+    /// Touch: rest a finger on the world to see the ghost there, lift it (without dragging) to use the tool.
     /// </summary>
     public class BuildController : MonoBehaviour
     {
@@ -21,6 +23,8 @@ namespace SkyForge.Building
         [SerializeField] private BuildView view;
         [SerializeField] private GhostPreview ghost;
         [SerializeField] private Camera viewCamera;
+        [Tooltip("Optional: finger gestures, for phones and tablets.")]
+        [SerializeField] private TouchGestures touch;
 
         [Header("Settings")]
         [Tooltip("How many steps each player can undo (spec: at least 50).")]
@@ -71,6 +75,7 @@ namespace SkyForge.Building
             Model.PartAdded += _ => NotifyChanged();
             Model.PartRemoved += _ => NotifyChanged();
             History.Changed += NotifyChanged;
+            Model.RulesChanged += NotifyChanged;
         }
 
         private void OnEnable()
@@ -135,7 +140,29 @@ namespace SkyForge.Building
         {
             HandleShortcuts();
 
-            Vector2 pointer = point.ReadValue<Vector2>();
+            // Where to aim, and whether the tool is used this frame.
+            Vector2 pointer;
+            bool usePressed;
+            if (touch != null && touch.IsTouching)
+            {
+                // Fingers: aim where a finger rests (or was just lifted), use the tool on a tap.
+                // (The touchscreen also pretends to be a mouse, so the mouse "Use" is ignored here.)
+                if (touch.Tapped) pointer = touch.TapPosition;
+                else if (touch.HasHover) pointer = touch.HoverPosition;
+                else
+                {
+                    ghost.Hide();
+                    SetStatus("");
+                    return;
+                }
+                usePressed = touch.Tapped;
+            }
+            else
+            {
+                pointer = point.ReadValue<Vector2>();
+                usePressed = use.WasPressedThisFrame();
+            }
+
             bool overUI = IsPointerOverUI != null && IsPointerOverUI(pointer);
             if (overUI || !TryAim(pointer, out Aim aim))
             {
@@ -146,10 +173,10 @@ namespace SkyForge.Building
 
             switch (Tool)
             {
-                case BuildTool.Place: UpdatePlace(aim); break;
-                case BuildTool.Delete: UpdateDelete(aim); break;
-                case BuildTool.Paint: UpdatePaint(aim); break;
-                case BuildTool.Configure: UpdateConfigure(aim); break;
+                case BuildTool.Place: UpdatePlace(aim, usePressed); break;
+                case BuildTool.Delete: UpdateDelete(aim, usePressed); break;
+                case BuildTool.Paint: UpdatePaint(aim, usePressed); break;
+                case BuildTool.Configure: UpdateConfigure(aim, usePressed); break;
             }
         }
 
@@ -171,7 +198,7 @@ namespace SkyForge.Building
             if (redo.WasPressedThisFrame()) Redo();
         }
 
-        private void UpdatePlace(Aim aim)
+        private void UpdatePlace(Aim aim, bool usePressed)
         {
             if (SelectedPart == null) return;
 
@@ -181,36 +208,36 @@ namespace SkyForge.Building
                 valid ? validColor : invalidColor);
             SetStatus(valid ? "" : Describe(result));
 
-            if (valid && use.WasPressedThisFrame())
+            if (valid && usePressed)
             {
                 var part = new PlacedPart(Model.AllocateId(), SelectedPart.Id, aim.PlaceCell, Rotation, SelectedColor);
                 History.Execute(new PlacePartCommand(part));
             }
         }
 
-        private void UpdateDelete(Aim aim)
+        private void UpdateDelete(Aim aim, bool usePressed)
         {
             if (!ShowHighlight(aim, deleteColor)) return;
-            if (use.WasPressedThisFrame()) History.Execute(new RemovePartCommand(aim.Part.Id));
+            if (usePressed) History.Execute(new RemovePartCommand(aim.Part.Id));
         }
 
-        private void UpdatePaint(Aim aim)
+        private void UpdatePaint(Aim aim, bool usePressed)
         {
             Color preview = SelectedColor;
             preview.a = 0.6f;
             if (!ShowHighlight(aim, preview)) return;
 
             bool alreadyThatColor = aim.Part.Color.Equals(SelectedColor);
-            if (use.WasPressedThisFrame() && !alreadyThatColor)
+            if (usePressed && !alreadyThatColor)
             {
                 History.Execute(new PaintPartCommand(aim.Part.Id, SelectedColor));
             }
         }
 
-        private void UpdateConfigure(Aim aim)
+        private void UpdateConfigure(Aim aim, bool usePressed)
         {
             if (!ShowHighlight(aim, configureColor)) return;
-            if (use.WasPressedThisFrame()) ConfigureRequested?.Invoke(aim.Part.Id);
+            if (usePressed) ConfigureRequested?.Invoke(aim.Part.Id);
         }
 
         /// <summary>Draws the ghost slightly larger than the aimed-at part, as a highlight.</summary>
