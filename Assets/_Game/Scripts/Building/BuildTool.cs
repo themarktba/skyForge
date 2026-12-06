@@ -5,7 +5,8 @@ namespace SkyForge.Building
         Place,
         Delete,
         Paint,
-        // Configure and Move arrive with the parts/features that need them.
+        Configure, // change a part's settings and keys
+        // Move (whole build) arrives later.
     }
 
     /// <summary>Which way to turn the part being placed (relative to the camera).</summary>

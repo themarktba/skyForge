@@ -20,6 +20,8 @@ namespace SkyForge.EditorTools
         public const string GhostMaterialPath = "Assets/_Game/Materials/M_Ghost.mat";
         public const string TreadMaterialPath = "Assets/_Game/Materials/M_TyreTread.mat";
         public const string RubberMaterialPath = "Assets/_Game/Materials/M_Rubber.mat";
+        public const string MetalMaterialPath = "Assets/_Game/Materials/M_Metal.mat";
+        public const string FlameMaterialPath = "Assets/_Game/Materials/M_Flame.mat";
         private const string TreadTexturePath = "Assets/_Game/Textures/T_TyreTread.png";
         public const string CatalogPath = "Assets/_Game/Parts/PartCatalog.asset";
         public const string PanelSettingsPath = "Assets/_Game/UI/HudPanelSettings.asset";
@@ -60,8 +62,51 @@ namespace SkyForge.EditorTools
             PartDefinition wheel = EnsureDefinition("P_Wheel", "wheel", "Wheel", PartCategory.Movement, wheelPrefab, 10f,
                 powered: true, function: PartFunction.Wheel);
 
+            Material metal = EnsureMetalMaterial();
+            GameObject thrusterPrefab = CreateThrusterPrefab(partMaterial, metal, EnsureFlameMaterial());
+            GameObject hingePrefab = CreateHingePrefab(partMaterial, metal);
+            GameObject motorPrefab = CreateMotorPrefab(partMaterial, metal);
+
+            PartDefinition thruster = EnsureDefinition("P_Thruster", "thruster", "Thruster", PartCategory.Movement, thrusterPrefab, 8f,
+                powered: true, function: PartFunction.Thruster);
+            thruster.SetControls(
+                new[] { new PartSettingDefinition("power", "Power", 1200f, 100f, 6000f, 100f, " N") },
+                new[] { new PartKeyDefinition("thrust", "Thrust", "<Keyboard>/leftShift") });
+
+            PartDefinition hinge = EnsureDefinition("P_Hinge", "hinge", "Hinge", PartCategory.Movement, hingePrefab, 8f,
+                powered: true, function: PartFunction.Hinge);
+            hinge.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("speed", "Speed", 90f, 15f, 360f, 15f, "°/s"),
+                    new PartSettingDefinition("limit", "Max angle", 90f, 15f, 180f, 15f, "°"),
+                    new PartSettingDefinition("strength", "Strength", 1f, 0.25f, 4f, 0.25f, "x"),
+                    PartSettingDefinition.Toggle("centre", "Return to centre", true),
+                },
+                new[]
+                {
+                    new PartKeyDefinition("plus", "Turn +", "<Keyboard>/e"),
+                    new PartKeyDefinition("minus", "Turn -", "<Keyboard>/q"),
+                });
+
+            PartDefinition motor = EnsureDefinition("P_Motor", "motor", "Motor", PartCategory.Movement, motorPrefab, 12f,
+                powered: true, function: PartFunction.Motor);
+            motor.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("speed", "Speed", 360f, 30f, 1440f, 30f, "°/s"),
+                    new PartSettingDefinition("strength", "Strength", 800f, 50f, 8000f, 50f, " Nm"),
+                },
+                new[]
+                {
+                    new PartKeyDefinition("forward", "Spin +", "<Keyboard>/v"),
+                    new PartKeyDefinition("reverse", "Spin -", "<Keyboard>/c"),
+                });
+
+            foreach (PartDefinition d in new[] { thruster, hinge, motor }) EditorUtility.SetDirty(d);
+
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
-            catalog.SetParts(new[] { block, wedge, seat, wheel });
+            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -366,8 +411,124 @@ namespace SkyForge.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(TreadTexturePath);
         }
 
+        private static Material EnsureMetalMaterial()
+        {
+            Material metal = LoadOrCreateMaterial(MetalMaterialPath);
+            metal.SetColor("_BaseColor", new Color32(70, 74, 80, 255));
+            metal.SetFloat("_Metallic", 0.7f);
+            metal.SetFloat("_Smoothness", 0.55f);
+            metal.enableInstancing = true;
+            EditorUtility.SetDirty(metal);
+            return metal;
+        }
+
+        /// <summary>Unlit (glows the same in shadow), so the thruster flame always reads as fire.</summary>
+        private static Material EnsureFlameMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(FlameMaterialPath);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(material, FlameMaterialPath);
+            }
+            material.SetColor("_BaseColor", new Color32(255, 150, 40, 255));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// Thruster: a painted body with a metal nozzle at the back (-Z). It pushes towards +Z,
+        /// so placed without rotation it pushes the same way a seat faces.
+        /// The "Flame" child (hidden until the thruster fires) is stretched by the thruster code.
+        /// </summary>
+        private static GameObject CreateThrusterPrefab(Material partMaterial, Material metal, Material flame)
+        {
+            var root = new GameObject("Thruster");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+
+            // Cylinders point along Y; turning them 90° around X makes them point along Z.
+            AddVisualCylinder(root.transform, "Body", partMaterial, new Vector3(0f, 0f, 0.1f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.8f, 0.4f, 0.8f), unpainted: false);
+            AddVisualCylinder(root.transform, "Nozzle", metal, new Vector3(0f, 0f, -0.4f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.6f, 0.1f, 0.6f), unpainted: true);
+            AddVisualCylinder(root.transform, "Intake", metal, new Vector3(0f, 0f, 0.5f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.66f, 0.02f, 0.66f), unpainted: true);
+
+            // The flame's pivot sits at the nozzle, so scaling its Z stretches it backwards only.
+            var flameRoot = new GameObject("Flame").transform;
+            flameRoot.SetParent(root.transform, false);
+            flameRoot.localPosition = new Vector3(0f, 0f, -0.5f);
+            GameObject flameMesh = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            flameMesh.name = "FlameMesh";
+            Object.DestroyImmediate(flameMesh.GetComponent<Collider>());
+            flameMesh.transform.SetParent(flameRoot, false);
+            flameMesh.transform.localPosition = new Vector3(0f, 0f, -0.5f);
+            flameMesh.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
+            var flameRenderer = flameMesh.GetComponent<MeshRenderer>();
+            flameRenderer.sharedMaterial = flame;
+            flameRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            flameMesh.AddComponent<UnpaintedRenderer>();
+            flameRoot.gameObject.SetActive(false);
+
+            return SavePrefab(root, $"{PrefabFolder}/Thruster.prefab");
+        }
+
+        /// <summary>
+        /// Hinge: a painted base with a metal barrel (the axle, along X) and a top plate.
+        /// The plate is the "Moving" child: in Drive mode it moves over to whatever is built on top,
+        /// so you can see it swing.
+        /// </summary>
+        private static GameObject CreateHingePrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Hinge");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Base", partMaterial, new Vector3(0f, -0.2f, 0f), new Vector3(1f, 0.6f, 1f));
+            AddVisualCylinder(root.transform, "Barrel", metal, new Vector3(0f, 0.25f, 0f), Quaternion.Euler(0f, 0f, 90f),
+                new Vector3(0.3f, 0.5f, 0.3f), unpainted: true);
+
+            var moving = new GameObject("Moving").transform;
+            moving.SetParent(root.transform, false);
+            AddVisualCube(moving, "Plate", partMaterial, new Vector3(0f, 0.44f, 0f), new Vector3(0.96f, 0.12f, 0.96f));
+            return SavePrefab(root, $"{PrefabFolder}/Hinge.prefab");
+        }
+
+        /// <summary>
+        /// Motor: a painted housing with a spinning disc on top (the "Moving" child, which turns with
+        /// whatever is built on top). A metal stripe on the disc shows the rotation.
+        /// </summary>
+        private static GameObject CreateMotorPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Motor");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Housing", partMaterial, new Vector3(0f, -0.15f, 0f), new Vector3(1f, 0.7f, 1f));
+            AddVisualCylinder(root.transform, "Shaft", metal, new Vector3(0f, 0.27f, 0f), Quaternion.identity,
+                new Vector3(0.3f, 0.07f, 0.3f), unpainted: true);
+
+            var moving = new GameObject("Moving").transform;
+            moving.SetParent(root.transform, false);
+            AddVisualCylinder(moving, "Disc", partMaterial, new Vector3(0f, 0.42f, 0f), Quaternion.identity,
+                new Vector3(0.92f, 0.08f, 0.92f), unpainted: false);
+            AddVisualCube(moving, "Stripe", metal, new Vector3(0f, 0.505f, 0.2f), new Vector3(0.14f, 0.02f, 0.46f))
+                .AddComponent<UnpaintedRenderer>();
+            return SavePrefab(root, $"{PrefabFolder}/Motor.prefab");
+        }
+
+        private static GameObject AddVisualCylinder(Transform parent, string name, Material material, Vector3 position,
+            Quaternion rotation, Vector3 scale, bool unpainted)
+        {
+            GameObject cylinder = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            cylinder.name = name;
+            Object.DestroyImmediate(cylinder.GetComponent<Collider>());
+            cylinder.transform.SetParent(parent, false);
+            cylinder.transform.SetLocalPositionAndRotation(position, rotation);
+            cylinder.transform.localScale = scale;
+            cylinder.GetComponent<MeshRenderer>().sharedMaterial = material;
+            if (unpainted) cylinder.AddComponent<UnpaintedRenderer>();
+            return cylinder;
+        }
+
         /// <summary>A cube used only for looks (its collider is removed).</summary>
-        private static void AddVisualCube(Transform parent, string name, Material material, Vector3 position, Vector3 scale)
+        private static GameObject AddVisualCube(Transform parent, string name, Material material, Vector3 position, Vector3 scale)
         {
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = name;
@@ -376,6 +537,7 @@ namespace SkyForge.EditorTools
             cube.transform.localPosition = position;
             cube.transform.localScale = scale;
             cube.GetComponent<MeshRenderer>().sharedMaterial = material;
+            return cube;
         }
 
         private static GameObject SavePrefab(GameObject instance, string path)

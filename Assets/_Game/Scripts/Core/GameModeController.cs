@@ -74,11 +74,11 @@ namespace SkyForge.Core
             spawner.Spawn(buildController.Model);
 
             // Follow the driven vehicle; with no seat, just watch the first piece.
-            VehicleController target = spawner.Driven;
-            if (target == null && spawner.Vehicles.Count > 0) target = spawner.Vehicles[0];
+            Machine target = spawner.Driven;
+            if (target == null && spawner.Machines.Count > 0) target = spawner.Machines[0];
             if (target != null)
             {
-                VehicleController followed = target;
+                Machine followed = target;
                 orbitCamera.Follow(followed.Seat, driveCameraDistance,
                     () => followed != null && followed.HasDriver && followed.ForwardSpeed > 2f ? followed.Forward : Vector3.zero);
             }

@@ -51,4 +51,21 @@ namespace SkyForge.Building
         public bool Execute(BuildModel model) => model.TrySetColor(partId, color, out previousColor);
         public bool Undo(BuildModel model) => model.TrySetColor(partId, previousColor, out _);
     }
+
+    /// <summary>Changes a part's settings / key bindings (Configure tool).</summary>
+    public sealed class ConfigurePartCommand : IBuildCommand
+    {
+        private readonly int partId;
+        private readonly PartConfig config;
+        private PartConfig previous;
+
+        public ConfigurePartCommand(int partId, PartConfig config)
+        {
+            this.partId = partId;
+            this.config = config;
+        }
+
+        public bool Execute(BuildModel model) => model.TrySetConfig(partId, config, out previous);
+        public bool Undo(BuildModel model) => model.TrySetConfig(partId, previous, out _);
+    }
 }

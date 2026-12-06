@@ -9,7 +9,7 @@ namespace SkyForge.Building
     /// The local player's building "hands": reads input, works out what the pointer is aiming at,
     /// shows the ghost, and turns clicks into build commands.
     ///
-    /// Keys: 1/2/3 = Place/Delete/Paint, R/T/F = turn/tilt/roll (hold Shift to reverse),
+    /// Keys: 1/2/3/4 = Place/Delete/Paint/Configure, R/T/F = turn/tilt/roll (hold Shift to reverse),
     ///       Ctrl+Z = undo, Ctrl+Y = redo, left click = use tool.
     /// </summary>
     public class BuildController : MonoBehaviour
@@ -32,9 +32,13 @@ namespace SkyForge.Building
         [SerializeField] private Color validColor = new Color(0.35f, 1f, 0.45f, 0.45f);
         [SerializeField] private Color invalidColor = new Color(1f, 0.25f, 0.2f, 0.45f);
         [SerializeField] private Color deleteColor = new Color(1f, 0.15f, 0.1f, 0.55f);
+        [SerializeField] private Color configureColor = new Color(0.25f, 0.8f, 1f, 0.5f);
 
         /// <summary>Raised whenever something the HUD shows has changed.</summary>
         public event Action StateChanged;
+
+        /// <summary>Raised when the player clicks a part with the Configure tool (the part's id).</summary>
+        public event Action<int> ConfigureRequested;
 
         /// <summary>Set by the HUD: returns true when a screen position is over UI (so clicks don't build).</summary>
         public Func<Vector2, bool> IsPointerOverUI { get; set; }
@@ -52,7 +56,7 @@ namespace SkyForge.Building
         public string Status { get; private set; } = "";
 
         private InputActionMap buildMap;
-        private InputAction point, use, turn, tilt, roll, reverse, toolPlace, toolDelete, toolPaint, undo, redo;
+        private InputAction point, use, turn, tilt, roll, reverse, toolPlace, toolDelete, toolPaint, toolConfigure, undo, redo;
 
         private void Awake()
         {
@@ -81,6 +85,7 @@ namespace SkyForge.Building
             toolPlace = buildMap.FindAction("ToolPlace", true);
             toolDelete = buildMap.FindAction("ToolDelete", true);
             toolPaint = buildMap.FindAction("ToolPaint", true);
+            toolConfigure = buildMap.FindAction("ToolConfigure", true);
             undo = buildMap.FindAction("Undo", true);
             redo = buildMap.FindAction("Redo", true);
             buildMap.Enable();
@@ -144,6 +149,7 @@ namespace SkyForge.Building
                 case BuildTool.Place: UpdatePlace(aim); break;
                 case BuildTool.Delete: UpdateDelete(aim); break;
                 case BuildTool.Paint: UpdatePaint(aim); break;
+                case BuildTool.Configure: UpdateConfigure(aim); break;
             }
         }
 
@@ -154,6 +160,7 @@ namespace SkyForge.Building
             if (toolPlace.WasPressedThisFrame()) SetTool(BuildTool.Place);
             if (toolDelete.WasPressedThisFrame()) SetTool(BuildTool.Delete);
             if (toolPaint.WasPressedThisFrame()) SetTool(BuildTool.Paint);
+            if (toolConfigure.WasPressedThisFrame()) SetTool(BuildTool.Configure);
 
             bool reversed = reverse.IsPressed();
             if (turn.WasPressedThisFrame()) Rotate(RotateAxis.Turn, reversed);
@@ -198,6 +205,12 @@ namespace SkyForge.Building
             {
                 History.Execute(new PaintPartCommand(aim.Part.Id, SelectedColor));
             }
+        }
+
+        private void UpdateConfigure(Aim aim)
+        {
+            if (!ShowHighlight(aim, configureColor)) return;
+            if (use.WasPressedThisFrame()) ConfigureRequested?.Invoke(aim.Part.Id);
         }
 
         /// <summary>Draws the ghost slightly larger than the aimed-at part, as a highlight.</summary>

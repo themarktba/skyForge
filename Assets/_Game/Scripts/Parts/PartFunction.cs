@@ -10,5 +10,8 @@ namespace SkyForge.Parts
         None = 0,
         Seat = 1,   // the driver's seat: its forward (+Z) is the vehicle's forward
         Wheel = 2,  // rolls around its local X axis (the axle)
+        Thruster = 3, // pushes towards its local +Z while its key is held
+        Hinge = 4,    // the part on its top face (+Y) swings around the hinge's local X axis
+        Motor = 5,    // the part on its top face (+Y) spins around the motor's local Y axis
     }
 }

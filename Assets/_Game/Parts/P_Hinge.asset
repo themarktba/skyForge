@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Hinge
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: hinge
+  displayName: Hinge
+  category: 2
+  prefab: {fileID: 1541330982314100784, guid: bf5492789e514ac42a2a6dbfbb751221, type: 3}
+  mass: 8
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 1
+  function: 4
+  settings:
+  - key: speed
+    label: Speed
+    defaultValue: 90
+    min: 15
+    max: 360
+    step: 15
+    isToggle: 0
+    unit: "\xB0/s"
+  - key: limit
+    label: Max angle
+    defaultValue: 90
+    min: 15
+    max: 180
+    step: 15
+    isToggle: 0
+    unit: "\xB0"
+  - key: strength
+    label: Strength
+    defaultValue: 1
+    min: 0.25
+    max: 4
+    step: 0.25
+    isToggle: 0
+    unit: x
+  - key: centre
+    label: Return to centre
+    defaultValue: 1
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
+  keys:
+  - action: plus
+    label: Turn +
+    defaultBinding: <Keyboard>/e
+  - action: minus
+    label: Turn -
+    defaultBinding: <Keyboard>/q

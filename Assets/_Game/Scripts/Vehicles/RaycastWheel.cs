@@ -12,7 +12,7 @@ namespace SkyForge.Vehicles
     ///   4. moves and spins the visible tyre.
     ///
     /// The wheel's axle is the part's local X axis, so it rolls along the part's local Z.
-    /// <see cref="VehicleController"/> creates the wheels and calls <see cref="Simulate"/>.
+    /// <see cref="VehicleController"/> sets the wheels up and calls <see cref="Simulate"/>.
     /// </summary>
     public class RaycastWheel : MonoBehaviour
     {
@@ -55,7 +55,8 @@ namespace SkyForge.Vehicles
         /// <param name="massShare">Mass this wheel carries (vehicle mass / wheel count).</param>
         /// <param name="driveAcceleration">Top acceleration the wheels give the vehicle, in m/s².</param>
         /// <param name="forwardLocal">The vehicle's forward direction, in the body's local space.</param>
-        public void Init(Rigidbody vehicleBody, float massShare, float driveAcceleration, Vector3 forwardLocal)
+        /// <param name="centreLocal">The whole machine's balance point, in the body's local space (front wheels steer).</param>
+        public void Init(Rigidbody vehicleBody, float massShare, float driveAcceleration, Vector3 forwardLocal, Vector3 centreLocal)
         {
             body = vehicleBody;
             visual = transform.Find("Visual");
@@ -75,7 +76,7 @@ namespace SkyForge.Vehicles
             float alignment = Vector3.Dot(rollLocal, forwardLocal);
             driveSign = alignment < -0.1f ? -1f : 1f;
 
-            Vector3 offset = body.transform.InverseTransformPoint(transform.position) - body.centerOfMass;
+            Vector3 offset = body.transform.InverseTransformPoint(transform.position) - centreLocal;
             ForwardOffset = Vector3.Dot(offset, forwardLocal);
         }
 

@@ -100,6 +100,18 @@ namespace SkyForge.Building
             return true;
         }
 
+        public bool TrySetConfig(int id, PartConfig config, out PartConfig previous)
+        {
+            previous = null;
+            if (!parts.TryGetValue(id, out PlacedPart part)) return false;
+
+            previous = part.Config;
+            PlacedPart changed = part.WithConfig(config ?? PartConfig.Empty);
+            parts[id] = changed;
+            PartChanged?.Invoke(changed);
+            return true;
+        }
+
         /// <summary>Removes every part (used when loading a build).</summary>
         public void Clear()
         {

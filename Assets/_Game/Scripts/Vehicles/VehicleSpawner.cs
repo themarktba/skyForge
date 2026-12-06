@@ -8,70 +8,145 @@ using UnityEngine.InputSystem;
 namespace SkyForge.Vehicles
 {
     /// <summary>
-    /// Turns the build into physical vehicles for Drive mode, and removes them again afterwards.
+    /// Turns the build into physical machines for Drive mode, and removes them again afterwards.
     ///
-    /// Every group of parts that touch face to face is "welded" into one GameObject with one Rigidbody.
-    /// Each part keeps its own collider as a child, and Unity combines child colliders into one
-    /// "compound" collider for the body. The build itself (the BuildModel) is never changed.
+    ///  1. Weld: every group of parts that touch face to face becomes one GameObject with one Rigidbody.
+    ///     Each part keeps its own collider as a child; Unity combines them into one "compound" collider.
+    ///  2. Join: each hinge / motor gets a HingeJoint between its own body and the body on its top face.
+    ///  3. Group: bodies joined together form one <see cref="Machine"/>, which reads the controls.
+    ///
+    /// The build itself (the BuildModel) is never changed.
     /// </summary>
     public class VehicleSpawner : MonoBehaviour
     {
         [SerializeField] private InputActionAsset controls;
         [Tooltip("Lift the vehicles this far when they appear, so nothing starts stuck in the ground.")]
         [SerializeField] private float spawnLift = 0.05f;
+        [Tooltip("Hinge spring stiffness per kg of the part that swings. Higher = stiffer, snappier hinges.")]
+        [SerializeField] private float hingeStiffnessPerKg = 400f;
 
-        private readonly List<VehicleController> spawned = new List<VehicleController>();
+        /// <summary>One welded group while it is being built.</summary>
+        private sealed class Body
+        {
+            public GameObject Root;
+            public Rigidbody Rigidbody;
+            public VehicleController Controller;
+        }
 
-        public IReadOnlyList<VehicleController> Vehicles => spawned;
+        private readonly List<Machine> machines = new List<Machine>();
+        private readonly List<VehicleController> allBodies = new List<VehicleController>();
 
-        /// <summary>The vehicle with the driver's seat, or null when the build has no seat.</summary>
-        public VehicleController Driven { get; private set; }
+        public IReadOnlyList<Machine> Machines => machines;
+        public IReadOnlyList<VehicleController> Bodies => allBodies;
+
+        /// <summary>The machine with the driver's seat, or null when the build has no seat.</summary>
+        public Machine Driven { get; private set; }
 
         public void Spawn(BuildModel model)
         {
             Despawn();
             PartCatalog catalog = model.Catalog;
+            int driverSeatId = FindDriverSeat(model);
 
-            // The driver sits in the seat placed first (lowest id).
-            int driverSeatId = 0;
-            foreach (PlacedPart part in model.Parts)
+            WeldResult weld = PartConnectivity.Weld(model);
+            var partObjects = new Dictionary<int, GameObject>();
+            var bodies = new List<Body>();
+            for (int i = 0; i < weld.Groups.Count; i++)
             {
-                if (catalog.TryGet(part.PartId, out PartDefinition def) && def.Function == PartFunction.Seat &&
-                    (driverSeatId == 0 || part.Id < driverSeatId))
-                {
-                    driverSeatId = part.Id;
-                }
+                bodies.Add(SpawnBody(weld.Groups[i], catalog, $"Body {i + 1}", partObjects));
             }
 
-            List<List<PlacedPart>> groups = PartConnectivity.FindGroups(model);
-            for (int i = 0; i < groups.Count; i++)
+            // Joints between bodies.
+            var actuatorParts = new List<(JointActuator actuator, PlacedPart part, PartDefinition definition)>();
+            foreach (JointLink link in weld.Joints)
             {
-                VehicleController vehicle = SpawnGroup(groups[i], catalog, $"Vehicle {i + 1}", driverSeatId);
-                spawned.Add(vehicle);
-                if (vehicle.HasDriver) Driven = vehicle;
+                catalog.TryGet(link.Joint.PartId, out PartDefinition definition);
+                JointActuator actuator = CreateJoint(link, definition, partObjects[link.Joint.Id], bodies[link.BaseGroup], bodies[link.AttachedGroup]);
+                actuatorParts.Add((actuator, link.Joint, definition));
+            }
+
+            // Bodies connected through joints belong to the same machine (union-find on group indices).
+            int[] parent = new int[bodies.Count];
+            for (int i = 0; i < parent.Length; i++) parent[i] = i;
+            int Find(int i) => parent[i] == i ? i : parent[i] = Find(parent[i]);
+            foreach (JointLink link in weld.Joints) parent[Find(link.AttachedGroup)] = Find(link.BaseGroup);
+
+            var machineGroups = new Dictionary<int, List<int>>();
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                int root = Find(i);
+                if (!machineGroups.TryGetValue(root, out List<int> members)) machineGroups[root] = members = new List<int>();
+                members.Add(i);
+            }
+
+            int machineNumber = 1;
+            foreach (List<int> members in machineGroups.Values)
+            {
+                Machine machine = CreateMachine(members, bodies, weld, driverSeatId, partObjects, model, $"Machine {machineNumber++}");
+                machines.Add(machine);
+                if (machine.HasDriver) Driven = machine;
+
+                // Hand each thruster / hinge / motor in this machine to it, with its key bindings.
+                foreach (int group in members)
+                {
+                    foreach (PlacedPart part in weld.Groups[group])
+                    {
+                        if (!catalog.TryGet(part.PartId, out PartDefinition definition) || definition.Function != PartFunction.Thruster) continue;
+                        var thruster = partObjects[part.Id].GetComponent<Thruster>();
+                        thruster.Init(bodies[group].Rigidbody, part.Config.GetFloat(definition, "power"));
+                        machine.AddThruster(thruster, part.Config.GetBinding(definition, "thrust"), definition.DisplayName);
+                    }
+                }
+                foreach (var (actuator, part, definition) in actuatorParts)
+                {
+                    if (!members.Contains(weld.GroupOf[part.Id])) continue;
+                    string plus = definition.Function == PartFunction.Motor ? "forward" : "plus";
+                    string minus = definition.Function == PartFunction.Motor ? "reverse" : "minus";
+                    machine.AddActuator(actuator, part.Config.GetBinding(definition, plus), part.Config.GetBinding(definition, minus),
+                        definition.DisplayName);
+                }
             }
         }
 
         public void Despawn()
         {
-            foreach (VehicleController vehicle in spawned)
+            foreach (Machine machine in machines)
             {
-                if (vehicle == null) continue;
-                vehicle.gameObject.SetActive(false); // gone from physics right away; Destroy happens at frame end
-                Destroy(vehicle.gameObject);
+                if (machine != null) Destroy(machine.gameObject);
             }
-            spawned.Clear();
+            foreach (VehicleController body in allBodies)
+            {
+                if (body == null) continue;
+                body.gameObject.SetActive(false); // gone from physics right away; Destroy happens at frame end
+                Destroy(body.gameObject);
+            }
+            machines.Clear();
+            allBodies.Clear();
             Driven = null;
         }
 
-        private VehicleController SpawnGroup(List<PlacedPart> parts, PartCatalog catalog, string name, int driverSeatId)
+        /// <summary>The driver sits in the seat placed first (lowest id).</summary>
+        private static int FindDriverSeat(BuildModel model)
+        {
+            int seatId = 0;
+            foreach (PlacedPart part in model.Parts)
+            {
+                if (model.Catalog.TryGet(part.PartId, out PartDefinition def) && def.Function == PartFunction.Seat &&
+                    (seatId == 0 || part.Id < seatId))
+                {
+                    seatId = part.Id;
+                }
+            }
+            return seatId;
+        }
+
+        private Body SpawnBody(List<PlacedPart> parts, PartCatalog catalog, string name, Dictionary<int, GameObject> partObjects)
         {
             // The root sits at the build origin, so every part keeps the exact position it was built at.
             var root = new GameObject(name);
             root.transform.SetParent(transform, false);
             root.transform.position = Vector3.up * spawnLift;
 
-            Transform driverSeat = null;
             foreach (PlacedPart part in parts)
             {
                 if (!catalog.TryGet(part.PartId, out PartDefinition definition) || definition.Prefab == null) continue;
@@ -81,6 +156,7 @@ namespace SkyForge.Vehicles
                 go.name = $"{definition.DisplayName} #{part.Id}";
                 go.AddComponent<PartInstance>().Init(part.Id, part.PartId);
                 PartColorizer.Apply(go, part.Color);
+                partObjects[part.Id] = go;
 
                 switch (definition.Function)
                 {
@@ -90,24 +166,106 @@ namespace SkyForge.Vehicles
                         foreach (Collider c in go.GetComponentsInChildren<Collider>()) DestroyImmediate(c);
                         go.AddComponent<RaycastWheel>();
                         break;
-                    case PartFunction.Seat:
-                        if (part.Id == driverSeatId) driverSeat = go.transform;
+                    case PartFunction.Thruster:
+                        go.AddComponent<Thruster>();
                         break;
                 }
             }
 
             // Mass and balance point come from the part definitions (Unity would assume equal density).
             MassProperties mass = MassProperties.Compute(parts, catalog);
-            var body = root.AddComponent<Rigidbody>();
-            body.mass = Mathf.Max(1f, mass.Mass);
-            body.centerOfMass = mass.CenterOfMass; // root is unrotated at the origin, so build space = local space
-            body.interpolation = RigidbodyInterpolation.Interpolate; // smooth movement between physics steps
-            body.linearDamping = 0.05f;
-            body.angularDamping = 0.3f;
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = Mathf.Max(1f, mass.Mass);
+            rb.centerOfMass = mass.CenterOfMass; // root is unrotated at the origin, so build space = local space
+            rb.interpolation = RigidbodyInterpolation.Interpolate; // smooth movement between physics steps
+            rb.linearDamping = 0.05f;
+            rb.angularDamping = 0.3f;
+            rb.maxAngularVelocity = 50f; // Unity's default (7 rad/s) would cap fast motors
+            rb.solverIterations = 12;    // joints between bodies stay tighter with more solver passes
 
-            var vehicle = root.AddComponent<VehicleController>();
-            vehicle.Init(driverSeat, controls);
-            return vehicle;
+            var controller = root.AddComponent<VehicleController>();
+            allBodies.Add(controller);
+            return new Body { Root = root, Rigidbody = rb, Controller = controller };
+        }
+
+        /// <summary>
+        /// Joins the body on a hinge/motor's top face to the hinge's own body.
+        /// Hinge: swings around its local X axis.  Motor: spins around its local Y (up) axis.
+        /// Both turn around the centre of the top face.
+        /// </summary>
+        private JointActuator CreateJoint(JointLink link, PartDefinition definition, GameObject jointObject, Body baseBody, Body attachedBody)
+        {
+            Transform part = jointObject.transform;
+            Vector3 pivot = part.position + part.up * 0.5f;
+            bool isMotor = definition.Function == PartFunction.Motor;
+            Vector3 axis = isMotor ? part.up : part.right;
+
+            // The moving plate / disc belongs to the attached side, so it turns with it.
+            Transform moving = part.Find("Moving");
+            if (moving != null) moving.SetParent(attachedBody.Root.transform, true);
+
+            Transform attached = attachedBody.Root.transform;
+            var joint = attachedBody.Root.AddComponent<HingeJoint>();
+            joint.connectedBody = baseBody.Rigidbody;
+            joint.anchor = attached.InverseTransformPoint(pivot);
+            joint.axis = attached.InverseTransformDirection(axis);
+            joint.autoConfigureConnectedAnchor = true;
+            joint.enableCollision = false; // the two sides touch; they mustn't push each other apart
+
+            var actuator = jointObject.AddComponent<JointActuator>();
+            PartConfig config = link.Joint.Config;
+            if (isMotor)
+            {
+                actuator.InitMotor(joint, config.GetFloat(definition, "speed"), config.GetFloat(definition, "strength"));
+            }
+            else
+            {
+                float stiffness = hingeStiffnessPerKg * attachedBody.Rigidbody.mass * config.GetFloat(definition, "strength");
+                actuator.InitHinge(joint, config.GetFloat(definition, "speed"), config.GetFloat(definition, "limit"),
+                    config.GetBool(definition, "centre"), stiffness);
+            }
+            return actuator;
+        }
+
+        private Machine CreateMachine(List<int> members, List<Body> bodies, WeldResult weld, int driverSeatId,
+            Dictionary<int, GameObject> partObjects, BuildModel model, string name)
+        {
+            // Is the driver's seat in this machine?
+            Transform seat = null;
+            Body seatBody = bodies[members[0]];
+            if (driverSeatId != 0 && weld.GroupOf.TryGetValue(driverSeatId, out int seatGroup) && members.Contains(seatGroup))
+            {
+                seat = partObjects[driverSeatId].transform;
+                seatBody = bodies[seatGroup];
+            }
+
+            // Whole-machine numbers: total mass, balance point, number of wheels.
+            float totalMass = 0f;
+            Vector3 weightedCentre = Vector3.zero;
+            int wheelCount = 0;
+            foreach (int group in members)
+            {
+                Rigidbody rb = bodies[group].Rigidbody;
+                totalMass += rb.mass;
+                weightedCentre += rb.worldCenterOfMass * rb.mass;
+                wheelCount += bodies[group].Root.GetComponentsInChildren<RaycastWheel>().Length;
+            }
+            Vector3 centre = weightedCentre / totalMass;
+            float wheelMassShare = wheelCount > 0 ? totalMass / wheelCount : totalMass;
+            Vector3 forward = seat != null ? seat.forward : Vector3.forward;
+
+            var machineBodies = new List<VehicleController>();
+            foreach (int group in members)
+            {
+                bodies[group].Controller.Init(forward, centre, wheelMassShare);
+                machineBodies.Add(bodies[group].Controller);
+            }
+
+            var machineObject = new GameObject(name);
+            machineObject.transform.SetParent(transform, false);
+            var machine = machineObject.AddComponent<Machine>();
+            machine.Init(machineBodies, seat, seatBody.Controller, controls);
+            return machine;
         }
     }
 }

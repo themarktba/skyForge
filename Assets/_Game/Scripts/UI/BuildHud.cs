@@ -40,8 +40,9 @@ namespace SkyForge.UI
         private readonly Dictionary<PartDefinition, Button> partButtons = new Dictionary<PartDefinition, Button>();
         private readonly List<(Color32 color, VisualElement swatch)> swatches = new List<(Color32, VisualElement)>();
         private Button undoButton, redoButton, driveButton;
-        private Label countLabel, statusLabel, speedLabel, driveMessage;
+        private Label countLabel, statusLabel, speedLabel, driveMessage, partKeysLabel;
         private BuildsPanel buildsPanel;
+        private ConfigPanel configPanel;
         private readonly List<VisualElement> buildPanels = new List<VisualElement>();
         private VisualElement drivePanel;
 
@@ -76,6 +77,7 @@ namespace SkyForge.UI
             if (controller.IsPointerOverUI == IsOverUI) controller.IsPointerOverUI = null;
             if (controller.IsKeyboardCaptured == IsTyping) controller.IsKeyboardCaptured = null;
             if (modes != null) modes.ModeChanged -= OnModeChanged;
+            if (configPanel != null) controller.ConfigureRequested -= configPanel.Open;
         }
 
         private void BuildLayout()
@@ -107,6 +109,7 @@ namespace SkyForge.UI
             AddToolButton(tools, BuildTool.Place, "Place", "1");
             AddToolButton(tools, BuildTool.Delete, "Delete", "2");
             AddToolButton(tools, BuildTool.Paint, "Paint", "3");
+            AddToolButton(tools, BuildTool.Configure, "Configure", "4");
             foreach (string line in new[] { "R / T / F", "rotate", "Shift = back" })
             {
                 var hint = new Label(line);
@@ -114,6 +117,10 @@ namespace SkyForge.UI
                 tools.Add(hint);
             }
             buildPanels.Add(tools);
+
+            // Configure window: opens when a part is clicked with the Configure tool.
+            configPanel = new ConfigPanel(hud, controller.Model, controller.History);
+            controller.ConfigureRequested += configPanel.Open;
 
             // Bottom: parts from the catalog.
             var parts = AddPanel(hud, "part-bar");
@@ -158,6 +165,10 @@ namespace SkyForge.UI
             keys.AddToClassList("drive-keys");
             row.Add(keys);
 
+            partKeysLabel = new Label();
+            partKeysLabel.AddToClassList("part-keys");
+            drivePanel.Add(partKeysLabel);
+
             driveMessage = new Label();
             driveMessage.AddToClassList("panel-message");
             drivePanel.Add(driveMessage);
@@ -168,9 +179,17 @@ namespace SkyForge.UI
             bool driving = mode == GameMode.Drive;
             foreach (VisualElement panel in buildPanels) panel.EnableInClassList("hidden", driving);
             drivePanel.EnableInClassList("hidden", !driving);
-            if (driving) buildsPanel.Close();
+            if (driving)
+            {
+                buildsPanel.Close();
+                configPanel.Close();
+            }
 
-            bool hasDriver = modes.Spawner.Driven != null;
+            var driven = modes.Spawner.Driven;
+            bool hasDriver = driven != null;
+            bool hasPartKeys = hasDriver && driven.KeyHints.Count > 0;
+            partKeysLabel.text = hasPartKeys ? string.Join("      ", driven.KeyHints) : "";
+            partKeysLabel.EnableInClassList("hidden", !hasPartKeys);
             driveMessage.text = hasDriver ? "" : "No seat: nothing to steer. Add a Seat to drive your build.";
             driveMessage.EnableInClassList("error", !hasDriver);
             driveMessage.EnableInClassList("hidden", hasDriver);
@@ -201,9 +220,10 @@ namespace SkyForge.UI
             return panel.Pick(panelPosition) != null; // layout containers are set to ignore picking
         }
 
-        /// <summary>True while a text field (e.g. the build name) has keyboard focus.</summary>
+        /// <summary>True while a text field (e.g. the build name) has keyboard focus, or a key is being bound.</summary>
         private bool IsTyping()
         {
+            if (configPanel != null && configPanel.IsListening) return true; // waiting for a key to bind
             var focused = root?.panel?.focusController?.focusedElement as VisualElement;
             return focused != null && (focused is TextField || focused.GetFirstAncestorOfType<TextField>() != null);
         }

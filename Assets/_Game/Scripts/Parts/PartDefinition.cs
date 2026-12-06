@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SkyForge.Parts
@@ -30,7 +31,11 @@ namespace SkyForge.Parts
         [Tooltip("What the part does in Drive mode (seat, wheel...). None = plain structure.")]
         [SerializeField] private PartFunction function = PartFunction.None;
 
-        // Attach points and configurable settings arrive with the parts that need them (Milestone 4/5).
+        [Tooltip("Numbers the player can change with the Configure tool.")]
+        [SerializeField] private List<PartSettingDefinition> settings = new List<PartSettingDefinition>();
+
+        [Tooltip("Keys the player can bind with the Configure tool.")]
+        [SerializeField] private List<PartKeyDefinition> keys = new List<PartKeyDefinition>();
 
         public string Id => id;
         public string DisplayName => string.IsNullOrEmpty(displayName) ? id : displayName;
@@ -40,6 +45,12 @@ namespace SkyForge.Parts
         public Vector3Int Size => Vector3Int.Max(size, Vector3Int.one);
         public bool IsPowered => isPowered;
         public PartFunction Function => function;
+        public IReadOnlyList<PartSettingDefinition> Settings => settings;
+        public IReadOnlyList<PartKeyDefinition> Keys => keys;
+        public bool IsConfigurable => settings.Count > 0 || keys.Count > 0;
+
+        public PartSettingDefinition FindSetting(string key) => settings.Find(s => s.key == key);
+        public PartKeyDefinition FindKey(string action) => keys.Find(k => k.action == action);
 
         /// <summary>Used by the editor asset generator and unit tests.</summary>
         internal void Configure(string newId, string newDisplayName, PartCategory newCategory,
@@ -54,6 +65,13 @@ namespace SkyForge.Parts
             size = newSize;
             isPowered = powered;
             function = newFunction;
+        }
+
+        /// <summary>Used by the editor asset generator and unit tests.</summary>
+        internal void SetControls(IEnumerable<PartSettingDefinition> newSettings, IEnumerable<PartKeyDefinition> newKeys)
+        {
+            settings = new List<PartSettingDefinition>(newSettings ?? new PartSettingDefinition[0]);
+            keys = new List<PartKeyDefinition>(newKeys ?? new PartKeyDefinition[0]);
         }
 
         private void OnValidate()

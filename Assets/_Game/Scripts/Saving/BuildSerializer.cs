@@ -65,14 +65,17 @@ namespace SkyForge.Saving
             // Sorted by id = the order parts were placed, so the same build always saves the same way.
             foreach (PlacedPart part in model.Parts.OrderBy(p => p.Id))
             {
-                file.parts.Add(new PartSave
+                var save = new PartSave
                 {
                     partId = part.PartId,
                     gridPosition = part.Cell,
                     rotation = part.Rotation,
                     color = ColorToHex(part.Color),
-                    // settings / keybinds: written once parts have them (Milestone 5).
-                });
+                };
+                // Only values the player changed are stored; the rest come from the part's defaults.
+                foreach (var pair in part.Config.Settings) save.settings.Add(new SettingSave { key = pair.Key, value = pair.Value });
+                foreach (var pair in part.Config.Keybinds) save.keybinds.Add(new KeybindSave { action = pair.Key, binding = pair.Value });
+                file.parts.Add(save);
             }
             return file;
         }
@@ -145,7 +148,10 @@ namespace SkyForge.Saving
                     continue;
                 }
 
-                var part = new PlacedPart(model.AllocateId(), saved.partId, saved.gridPosition, rotation, HexToColor(saved.color));
+                PartConfig config = PartConfig.From(
+                    saved.settings?.Where(s => s != null).Select(s => new KeyValuePair<string, string>(s.key, s.value)),
+                    saved.keybinds?.Where(k => k != null).Select(k => new KeyValuePair<string, string>(k.action, k.binding)));
+                var part = new PlacedPart(model.AllocateId(), saved.partId, saved.gridPosition, rotation, HexToColor(saved.color), config);
                 model.TryAdd(part);
             }
             return skipped;

@@ -9,6 +9,7 @@ namespace SkyForge.Tests
     {
         public const string Block = "block";
         public const string Long = "long"; // a 1x1x3 part, to test multi-cell footprints
+        public const string Hinge = "hinge"; // a joint: doesn't weld through its top face
 
         public static PartCatalog CreateCatalog()
         {
@@ -17,8 +18,14 @@ namespace SkyForge.Tests
             var longPart = ScriptableObject.CreateInstance<PartDefinition>();
             longPart.Configure(Long, "Long", PartCategory.Structure, null, 30f, new Vector3Int(1, 1, 3));
 
+            var hinge = ScriptableObject.CreateInstance<PartDefinition>();
+            hinge.Configure(Hinge, "Hinge", PartCategory.Movement, null, 8f, Vector3Int.one, true, PartFunction.Hinge);
+            hinge.SetControls(
+                new[] { new PartSettingDefinition("speed", "Speed", 90f, 15f, 360f, 15f), PartSettingDefinition.Toggle("centre", "Centre", true) },
+                new[] { new PartKeyDefinition("plus", "Turn +", "<Keyboard>/e") });
+
             var catalog = ScriptableObject.CreateInstance<PartCatalog>();
-            catalog.SetParts(new[] { block, longPart });
+            catalog.SetParts(new[] { block, longPart, hinge });
             return catalog;
         }
 

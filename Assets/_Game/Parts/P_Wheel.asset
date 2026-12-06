@@ -20,3 +20,5 @@ MonoBehaviour:
   size: {x: 1, y: 1, z: 1}
   isPowered: 1
   function: 2
+  settings: []
+  keys: []

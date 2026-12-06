@@ -104,9 +104,10 @@ Button.selected {
 }
 
 .tool-button {
-    width: 92px;
-    height: 68px;
+    width: 124px;
+    height: 62px;
     white-space: normal;
+    font-size: 17px;
 }
 
 .small-button {
@@ -253,4 +254,57 @@ Button.accent:hover {
     color: rgb(170, 180, 192);
     font-size: 16px;
     margin-right: 8px;
+}
+
+/* ---- Configure window ---- */
+.config-panel {
+    left: 162px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 470px;
+    padding: 12px;
+}
+
+.config-row {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    margin: 2px 0;
+    padding: 2px 6px;
+}
+
+.config-label {
+    flex-grow: 1;
+    color: rgb(225, 232, 240);
+    font-size: 17px;
+}
+
+.config-value {
+    color: rgb(255, 196, 110);
+    font-size: 17px;
+    min-width: 96px;
+    -unity-text-align: middle-right;
+    margin-right: 6px;
+}
+
+.section-label {
+    color: rgb(150, 160, 172);
+    font-size: 15px;
+    margin: 10px 4px 2px 4px;
+}
+
+.step-button {
+    width: 44px;
+    height: 38px;
+    font-size: 22px;
+}
+
+.key-button {
+    min-width: 170px;
+    height: 38px;
+}
+
+.part-keys {
+    color: rgb(150, 220, 255);
+    font-size: 15px;
+    margin: 4px 6px 0 6px;
 }
