@@ -27,6 +27,15 @@ namespace SkyForge.Building
             if (!ghost.activeSelf) ghost.SetActive(true);
         }
 
+        /// <summary>The rope ghost: the cord stretched from <paramref name="a"/> to <paramref name="b"/>.</summary>
+        public void ShowRope(PartDefinition rope, Vector3 a, Vector3 b, Color color, float thickness = 1f)
+        {
+            Show(rope, Vector3.zero, Quaternion.identity, color);
+            if (ghost == null) return;
+            var visual = ghost.GetComponent<RopeVisual>();
+            if (visual != null) visual.SetEnds(a, b, thickness);
+        }
+
         public void Hide()
         {
             if (ghost != null && ghost.activeSelf) ghost.SetActive(false);

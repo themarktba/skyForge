@@ -82,6 +82,9 @@ namespace SkyForge.VehiclePhysics
 
             foreach (PlacedPart start in model.Parts.OrderBy(p => p.Id))
             {
+                // Ropes aren't solid: they belong to no group (VehicleSpawner ties the groups together with them).
+                model.Catalog.TryGet(start.PartId, out PartDefinition startDefinition);
+                if (RopeData.IsRope(startDefinition)) continue;
                 if (!visited.Add(start.Id)) continue;
 
                 // Breadth-first search: keep adding neighbours of parts already in the group.

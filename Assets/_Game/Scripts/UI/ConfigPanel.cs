@@ -103,7 +103,7 @@ namespace SkyForge.UI
 
             var footer = new VisualElement();
             footer.AddToClassList("row");
-            footer.Add(MakeButton("Defaults", () => Apply(PartConfig.Empty), "small-button"));
+            footer.Add(MakeButton("Defaults", () => Apply(DefaultsOf(definition, config)), "small-button"));
             body.Add(footer);
         }
 
@@ -177,6 +177,20 @@ namespace SkyForge.UI
         }
 
         // ---------- Changing values ----------
+
+        /// <summary>
+        /// Back to the part's defaults, but keeping values the player can't set here
+        /// (e.g. where a rope's two ends are tied).
+        /// </summary>
+        private static PartConfig DefaultsOf(PartDefinition definition, PartConfig config)
+        {
+            PartConfig result = PartConfig.Empty;
+            foreach (var pair in config.Settings)
+            {
+                if (definition.FindSetting(pair.Key) == null) result = result.WithSetting(pair.Key, pair.Value);
+            }
+            return result;
+        }
 
         private void Apply(PartConfig newConfig)
         {

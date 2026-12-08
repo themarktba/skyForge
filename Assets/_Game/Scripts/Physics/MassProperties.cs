@@ -30,7 +30,7 @@ namespace SkyForge.VehiclePhysics
 
             foreach (PlacedPart part in parts)
             {
-                if (!catalog.TryGet(part.PartId, out PartDefinition definition)) continue;
+                if (!catalog.TryGet(part.PartId, out PartDefinition definition) || RopeData.IsRope(definition)) continue;
                 float partMass = PartMass(definition, part);
                 totalMass += partMass;
                 weighted += PartCenter(definition, part, cells) * partMass;

@@ -163,6 +163,7 @@ namespace SkyForge.Building
         public static void GetCells(PartDefinition definition, Vector3Int origin, byte rotation, List<Vector3Int> results)
         {
             results.Clear();
+            if (RopeData.IsRope(definition)) return; // a rope hangs between parts and fills no cells
             Vector3Int size = definition != null ? definition.Size : Vector3Int.one;
             Quaternion q = PartRotations.ToQuaternion(rotation);
 

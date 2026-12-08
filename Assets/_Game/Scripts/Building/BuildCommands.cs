@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SkyForge.Building
@@ -25,15 +26,29 @@ namespace SkyForge.Building
         public bool Undo(BuildModel model) => model.TryRemove(part.Id, out _);
     }
 
+    /// <summary>Deletes a part, and every rope tied to it (undo brings them all back).</summary>
     public sealed class RemovePartCommand : IBuildCommand
     {
         private readonly int partId;
         private PlacedPart removed; // remembered so Undo can put it back exactly (same id, colour...)
+        private List<PlacedPart> removedRopes = new List<PlacedPart>();
 
         public RemovePartCommand(int partId) => this.partId = partId;
 
-        public bool Execute(BuildModel model) => model.TryRemove(partId, out removed);
-        public bool Undo(BuildModel model) => model.TryAdd(removed);
+        public bool Execute(BuildModel model)
+        {
+            if (!model.TryGetPart(partId, out PlacedPart part)) return false;
+            removedRopes = RopeData.FindRopesOn(model, part);
+            foreach (PlacedPart rope in removedRopes) model.TryRemove(rope.Id, out _);
+            return model.TryRemove(partId, out removed);
+        }
+
+        public bool Undo(BuildModel model)
+        {
+            if (!model.TryAdd(removed)) return false;
+            foreach (PlacedPart rope in removedRopes) model.TryAdd(rope);
+            return true;
+        }
     }
 
     public sealed class PaintPartCommand : IBuildCommand

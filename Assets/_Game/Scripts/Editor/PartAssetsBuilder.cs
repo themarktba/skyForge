@@ -201,17 +201,25 @@ namespace SkyForge.EditorTools
                 },
                 new[] { new PartKeyDefinition("toggle", "On / off", "<Keyboard>/g") });
 
+            // ---- Rope: tie two parts together (two clicks). Fills no cells; see RopeData. ----
+            PartDefinition rope = EnsureDefinition("P_Rope", RopeData.RopePartId, "Rope", PartCategory.Structure,
+                CreateRopePrefab(partMaterial), 1f, function: PartFunction.Rope);
+            rope.SetControls(
+                new[] { new PartSettingDefinition("length", "Length", 5f, RopeData.MinLength, RopeData.MaxLength, RopeData.LengthStep, " m") },
+                new PartKeyDefinition[0]);
+            rope.SetBuoyancy(0f);
+
             heavy.SetBuoyancy(8f);   // as much as a block: it sinks
             helium.SetBuoyancy(10f);
             gyro.SetBuoyancy(6f);
 
             foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
-                         heavy, helium, gyro })
+                         heavy, helium, gyro, rope })
                 EditorUtility.SetDirty(d);
 
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
             catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
-                heavy, helium, gyro });
+                heavy, helium, gyro, rope });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -718,6 +726,33 @@ namespace SkyForge.EditorTools
             AddVisualCube(root.transform, "StrapB", metal, new Vector3(0f, 0f, -0.25f), new Vector3(1f, 1f, 0.08f))
                 .AddComponent<UnpaintedRenderer>();
             return SavePrefab(root, $"{PrefabFolder}/Float.prefab");
+        }
+
+        /// <summary>
+        /// Rope: a RopeVisual root with a thin painted cylinder ("Straight") for Build mode, whose capsule
+        /// collider is a bit fatter than the cord so it is easy to click. In Drive mode the cylinder is
+        /// removed and the LineRenderer (off until then) draws the sagging rope.
+        /// </summary>
+        private static GameObject CreateRopePrefab(Material partMaterial)
+        {
+            var root = new GameObject("Rope");
+            root.AddComponent<RopeVisual>();
+            var line = root.AddComponent<LineRenderer>();
+            line.sharedMaterial = partMaterial;
+            line.enabled = false;
+            line.numCapVertices = 2;
+            line.shadowCastingMode = ShadowCastingMode.On;
+
+            GameObject straight = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            straight.name = "Straight";
+            straight.transform.SetParent(root.transform, false);
+            straight.GetComponent<MeshRenderer>().sharedMaterial = partMaterial;
+            Object.DestroyImmediate(straight.GetComponent<Collider>());
+            var capsule = straight.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;  // along Y, like the cylinder
+            capsule.height = 2f;
+            capsule.radius = 1.5f;  // x the 0.12 thickness = about 0.18 m: easy to click
+            return SavePrefab(root, $"{PrefabFolder}/Rope.prefab");
         }
 
         /// <summary>Heavy block: a painted block wrapped in thick metal bands, so it looks solid and heavy.</summary>

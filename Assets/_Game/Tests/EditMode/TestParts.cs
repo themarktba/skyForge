@@ -13,6 +13,7 @@ namespace SkyForge.Tests
         public const string Seat = "seat";   // its facing is the build's forward
         public const string Wing = "wing";   // lifts; has a "lift" setting
         public const string Helium = "helium"; // a balloon; its "lift" setting is in kg
+        public const string Rope = "rope";     // ties two parts together (see RopeData)
 
         public static PartCatalog CreateCatalog()
         {
@@ -37,8 +38,12 @@ namespace SkyForge.Tests
             helium.Configure(Helium, "Helium", PartCategory.Aero, null, 1f, Vector3Int.one, false, PartFunction.Helium);
             helium.SetControls(new[] { new PartSettingDefinition("lift", "Lift", 20f, 5f, 300f, 5f) }, new PartKeyDefinition[0]);
 
+            var rope = ScriptableObject.CreateInstance<PartDefinition>();
+            rope.Configure(Rope, "Rope", PartCategory.Structure, null, 1f, Vector3Int.one, false, PartFunction.Rope);
+            rope.SetControls(new[] { new PartSettingDefinition("length", "Length", 5f, 0.5f, 60f, 0.5f) }, new PartKeyDefinition[0]);
+
             var catalog = ScriptableObject.CreateInstance<PartCatalog>();
-            catalog.SetParts(new[] { block, longPart, hinge, seat, wing, helium });
+            catalog.SetParts(new[] { block, longPart, hinge, seat, wing, helium, rope });
             return catalog;
         }
 

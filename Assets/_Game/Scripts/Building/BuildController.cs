@@ -13,6 +13,7 @@ namespace SkyForge.Building
     /// Keys: 1/2/3/4 = Place/Delete/Paint/Configure, R/T/F = turn/tilt/roll (hold Shift to reverse),
     ///       Ctrl+Z = undo, Ctrl+Y = redo, left click = use tool.
     /// Touch: rest a finger on the world to see the ghost there, lift it (without dragging) to use the tool.
+    /// Rope (picked in the parts bar): click the first part, then the second; Esc cancels.
     /// </summary>
     public class BuildController : MonoBehaviour
     {
@@ -58,6 +59,14 @@ namespace SkyForge.Building
         public Color32 SelectedColor { get; private set; }
         public byte Rotation { get; private set; } = PartRotations.Identity;
         public string Status { get; private set; } = "";
+
+        // A rope in progress: its first end is tied, waiting for the second click.
+        private bool hasRopeStart;
+        private RopeEnd ropeStart;
+        private int ropeStartPartId;
+
+        /// <summary>True while the Rope is picked with the Place tool.</summary>
+        public bool IsPlacingRope => Tool == BuildTool.Place && RopeData.IsRope(SelectedPart);
 
         private InputActionMap buildMap;
         private InputAction point, use, turn, tilt, roll, reverse, toolPlace, toolDelete, toolPaint, toolConfigure, undo, redo;
@@ -108,6 +117,7 @@ namespace SkyForge.Building
         {
             if (Tool == tool) return;
             Tool = tool;
+            CancelRope();
             NotifyChanged();
         }
 
@@ -116,6 +126,7 @@ namespace SkyForge.Building
             if (part == null || part == SelectedPart) return;
             SelectedPart = part;
             Tool = BuildTool.Place; // picking a part means you want to place it
+            CancelRope();
             NotifyChanged();
         }
 
@@ -139,6 +150,8 @@ namespace SkyForge.Building
         private void Update()
         {
             HandleShortcuts();
+            // The part the rope's first end is tied to was deleted (or undone): start again.
+            if (hasRopeStart && !Model.TryGetPart(ropeStartPartId, out _)) CancelRope();
 
             // Where to aim, and whether the tool is used this frame.
             Vector2 pointer;
@@ -152,7 +165,7 @@ namespace SkyForge.Building
                 else
                 {
                     ghost.Hide();
-                    SetStatus("");
+                    SetStatus(RopeHint());
                     return;
                 }
                 usePressed = touch.Tapped;
@@ -164,10 +177,12 @@ namespace SkyForge.Building
             }
 
             bool overUI = IsPointerOverUI != null && IsPointerOverUI(pointer);
-            if (overUI || !TryAim(pointer, out Aim aim))
+            // Placing goes through ropes (you build on the parts behind them); the other tools can pick them.
+            bool skipRopes = Tool == BuildTool.Place;
+            if (overUI || !TryAim(pointer, skipRopes, out Aim aim))
             {
                 ghost.Hide();
-                SetStatus("");
+                SetStatus(RopeHint());
                 return;
             }
 
@@ -196,11 +211,19 @@ namespace SkyForge.Building
 
             if (undo.WasPressedThisFrame()) Undo();
             if (redo.WasPressedThisFrame()) Redo();
+
+            var keyboard = Keyboard.current;
+            if (hasRopeStart && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) CancelRope();
         }
 
         private void UpdatePlace(Aim aim, bool usePressed)
         {
             if (SelectedPart == null) return;
+            if (RopeData.IsRope(SelectedPart))
+            {
+                UpdateRope(aim, usePressed);
+                return;
+            }
 
             PlacementResult result = Model.CanPlace(SelectedPart.Id, aim.PlaceCell, Rotation);
             bool valid = result == PlacementResult.Ok;
@@ -249,8 +272,74 @@ namespace SkyForge.Building
                 ghost.Hide();
                 return false;
             }
+            if (RopeData.IsRope(definition))
+            {
+                if (!RopeData.TryGetEnds(aim.Part, out RopeEnd a, out RopeEnd b)) return false;
+                ghost.ShowRope(definition, a.Anchor, b.Anchor, color, 1.6f);
+                return true;
+            }
             ghost.Show(definition, BuildView.PartWorldPosition(aim.Part), BuildView.PartWorldRotation(aim.Part), color, 1.04f);
             return true;
+        }
+
+        // ---------- Ropes ----------
+
+        /// <summary>
+        /// Rope: the first click ties one end to the face you point at, the second click ties the other end
+        /// to another part. The rope starts as long as the gap (change it with Configure).
+        /// </summary>
+        private void UpdateRope(Aim aim, bool usePressed)
+        {
+            if (!aim.HitPart)
+            {
+                ghost.Hide();
+                SetStatus(RopeHint());
+                return;
+            }
+
+            var end = new RopeEnd(aim.HitCell, RopeData.FaceOf(aim.Normal));
+            if (!hasRopeStart)
+            {
+                // Show a short stub sticking out of the face the rope would be tied to.
+                ghost.ShowRope(SelectedPart, end.Anchor, end.Anchor + (Vector3)end.Normal * 0.6f, validColor);
+                SetStatus(RopeHint());
+                if (usePressed)
+                {
+                    hasRopeStart = true;
+                    ropeStart = end;
+                    ropeStartPartId = aim.Part.Id;
+                    SetStatus(RopeHint());
+                }
+                return;
+            }
+
+            string problem = "";
+            float distance = Vector3.Distance(ropeStart.Anchor, end.Anchor);
+            if (aim.Part.Id == ropeStartPartId) problem = "Tie the other end to a different part";
+            else if (distance > RopeData.MaxLength) problem = $"Too long (at most {RopeData.MaxLength:0} m)";
+            else if (Model.CanPlace(SelectedPart.Id, ropeStart.Cell, 0) == PlacementResult.PartLimit)
+                problem = $"Part limit reached ({Model.Rules.MaxParts})";
+
+            ghost.ShowRope(SelectedPart, ropeStart.Anchor, end.Anchor, problem.Length == 0 ? validColor : invalidColor);
+            SetStatus(problem.Length == 0 ? RopeHint() : problem);
+            if (!usePressed || problem.Length > 0) return;
+
+            var rope = new PlacedPart(Model.AllocateId(), SelectedPart.Id, ropeStart.Cell, PartRotations.Identity, SelectedColor,
+                RopeData.MakeConfig(ropeStart, end));
+            History.Execute(new PlacePartCommand(rope));
+            CancelRope();
+        }
+
+        private string RopeHint()
+        {
+            if (!IsPlacingRope) return "";
+            return hasRopeStart ? "Now click the part to tie the other end to (Esc cancels)" : "Click a part to tie the rope to";
+        }
+
+        private void CancelRope()
+        {
+            hasRopeStart = false;
+            ropeStartPartId = 0;
         }
 
         // ---------- Aiming ----------
@@ -260,14 +349,28 @@ namespace SkyForge.Building
             public bool HitPart;       // true if the pointer is on a part (not the ground)
             public PlacedPart Part;    // the part under the pointer (when HitPart)
             public Vector3Int PlaceCell; // where a new part would go
+            public Vector3Int HitCell;   // the cell of the part we hit (when HitPart)
+            public Vector3 Normal;       // the hit face's direction
         }
 
-        private bool TryAim(Vector2 screenPosition, out Aim aim)
+        private readonly RaycastHit[] hits = new RaycastHit[16];
+
+        /// <param name="skipRopes">True to look through ropes at whatever is behind them.</param>
+        private bool TryAim(Vector2 screenPosition, bool skipRopes, out Aim aim)
         {
             aim = default;
             Ray ray = viewCamera.ScreenPointToRay(screenPosition);
-            if (!Physics.Raycast(ray, out RaycastHit hit, maxReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                return false;
+            int count = Physics.RaycastNonAlloc(ray, hits, maxReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            // The nearest hit that counts (RaycastNonAlloc returns them in no particular order).
+            int best = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (skipRopes && IsRopeCollider(hits[i].collider)) continue;
+                if (best < 0 || hits[i].distance < hits[best].distance) best = i;
+            }
+            if (best < 0) return false;
+            RaycastHit hit = hits[best];
+            aim.Normal = hit.normal;
 
             if (BuildView.TryGetPartId(hit.collider, out int partId) && Model.TryGetPart(partId, out PlacedPart part))
             {
@@ -275,6 +378,7 @@ namespace SkyForge.Building
                 Vector3Int hitCell = BuildGrid.WorldToCell(hit.point - hit.normal * 0.01f);
                 aim.HitPart = true;
                 aim.Part = part;
+                aim.HitCell = hitCell;
                 aim.PlaceCell = hitCell + BuildGrid.SnapToAxis(hit.normal);
                 return true;
             }
@@ -308,6 +412,12 @@ namespace SkyForge.Building
         }
 
         // ---------- Helpers ----------
+
+        private bool IsRopeCollider(Collider collider)
+        {
+            return BuildView.TryGetPartId(collider, out int id) && Model.TryGetPart(id, out PlacedPart part)
+                && catalog.TryGet(part.PartId, out PartDefinition definition) && RopeData.IsRope(definition);
+        }
 
         private string Describe(PlacementResult result)
         {

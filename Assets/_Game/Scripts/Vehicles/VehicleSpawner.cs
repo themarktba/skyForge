@@ -14,6 +14,8 @@ namespace SkyForge.Vehicles
     ///     Each part keeps its own collider as a child; Unity combines them into one "compound" collider.
     ///  2. Join: each hinge / motor gets a HingeJoint between its own body and the body on its top face.
     ///  3. Group: bodies joined together form one <see cref="Machine"/>, which reads the controls.
+    ///  4. Ropes: each rope becomes a joint that lets its two ends come closer but never further apart
+    ///     than the rope's length (towing, hanging cargo), drawn as a sagging line.
     ///
     /// Every player in a co-op game spawns the same build the same way, so body number N and
     /// key slot N mean the same thing on every computer. The build itself (the BuildModel) is never changed.
@@ -36,6 +38,7 @@ namespace SkyForge.Vehicles
 
         private readonly List<Machine> machines = new List<Machine>();
         private readonly List<VehicleController> allBodies = new List<VehicleController>();
+        private readonly List<GameObject> ropeObjects = new List<GameObject>();
         private readonly List<int> seatIds = new List<int>();
         private readonly Dictionary<int, (Machine machine, Transform seat)> seats = new Dictionary<int, (Machine, Transform)>();
 
@@ -154,6 +157,8 @@ namespace SkyForge.Vehicles
                 }
             }
 
+            CreateRopes(model, weld, bodies);
+
             seatIds.Sort();
             if (!simulate)
             {
@@ -173,6 +178,11 @@ namespace SkyForge.Vehicles
                 body.gameObject.SetActive(false); // gone from physics right away; Destroy happens at frame end
                 Destroy(body.gameObject);
             }
+            foreach (GameObject rope in ropeObjects)
+            {
+                if (rope != null) Destroy(rope);
+            }
+            ropeObjects.Clear();
             machines.Clear();
             allBodies.Clear();
             seatIds.Clear();
@@ -293,6 +303,63 @@ namespace SkyForge.Vehicles
                 actuator.FollowSteering = config.GetBool(definition, "steer");
             }
             return actuator;
+        }
+
+        /// <summary>
+        /// Ties bodies together with the build's ropes. A rope whose end has no part any more is skipped.
+        /// Both ends on the same body: nothing to pull, so it is only drawn.
+        /// </summary>
+        private void CreateRopes(BuildModel model, WeldResult weld, List<Body> bodies)
+        {
+            PartCatalog catalog = model.Catalog;
+            var ropes = new List<PlacedPart>();
+            foreach (PlacedPart part in model.Parts)
+            {
+                if (catalog.TryGet(part.PartId, out PartDefinition d) && RopeData.IsRope(d)) ropes.Add(part);
+            }
+            ropes.Sort((a, b) => a.Id.CompareTo(b.Id)); // same order on every computer
+
+            foreach (PlacedPart rope in ropes)
+            {
+                catalog.TryGet(rope.PartId, out PartDefinition definition);
+                if (!RopeData.TryGetEnds(rope, out RopeEnd endA, out RopeEnd endB)) continue;
+                if (!model.TryGetPartAt(endA.Cell, out PlacedPart partA) || !model.TryGetPartAt(endB.Cell, out PlacedPart partB)) continue;
+                if (!weld.GroupOf.TryGetValue(partA.Id, out int groupA) || !weld.GroupOf.TryGetValue(partB.Id, out int groupB)) continue;
+
+                Body bodyA = bodies[groupA], bodyB = bodies[groupB];
+                float length = RopeData.GetLength(rope, definition);
+                if (groupA != groupB)
+                {
+                    // Each body's root sits unrotated at the build origin, so build space = its local space.
+                    var joint = bodyA.Root.AddComponent<ConfigurableJoint>();
+                    joint.connectedBody = bodyB.Rigidbody;
+                    joint.autoConfigureConnectedAnchor = false;
+                    joint.anchor = endA.Anchor;
+                    joint.connectedAnchor = endB.Anchor;
+                    // "Limited" on all three axes = the ends stay within a sphere of the rope's length.
+                    joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Limited;
+                    joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Free;
+                    joint.linearLimit = new SoftJointLimit { limit = length };
+                    joint.enableCollision = true; // roped things still bump into each other
+                }
+
+                // The line: drawn between two points that move with the bodies.
+                GameObject line = Instantiate(definition.Prefab, transform);
+                line.name = $"Rope #{rope.Id}";
+                Transform straight = line.transform.Find("Straight");
+                if (straight != null) DestroyImmediate(straight.gameObject); // the Build mode look (and its collider)
+                PartColorizer.Apply(line, rope.Color);
+                line.AddComponent<RopeLine>().Init(AddRopeEnd(bodyA, endA.Anchor), AddRopeEnd(bodyB, endB.Anchor), length, RopeVisual.Thickness);
+                ropeObjects.Add(line);
+            }
+        }
+
+        private static Transform AddRopeEnd(Body body, Vector3 buildPoint)
+        {
+            var end = new GameObject("Rope end").transform;
+            end.SetParent(body.Root.transform, false);
+            end.localPosition = buildPoint;
+            return end;
         }
 
         /// <summary>The balance point (centre of mass) of all the bodies of one machine, in world space.</summary>

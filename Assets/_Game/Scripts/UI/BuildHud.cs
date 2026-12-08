@@ -170,12 +170,12 @@ namespace SkyForge.UI
             configPanel = new ConfigPanel(hud, controller.Model, controller.History);
             controller.ConfigureRequested += configPanel.Open;
 
-            // Bottom: parts from the catalog.
             // Bottom: parts from the catalog (scrolls sideways when they don't all fit).
+            // The scrollbar only appears when needed, so mouse players can reach the last parts.
             var parts = AddPanel(hud, "part-bar");
             var partScroll = new ScrollView(ScrollViewMode.Horizontal)
             {
-                horizontalScrollerVisibility = ScrollerVisibility.Hidden,
+                horizontalScrollerVisibility = ScrollerVisibility.Auto,
                 verticalScrollerVisibility = ScrollerVisibility.Hidden,
                 touchScrollBehavior = ScrollView.TouchScrollBehavior.Clamped,
             };

@@ -61,8 +61,13 @@ namespace SkyForge.Building
                 return;
             }
 
-            GameObject go = Instantiate(definition.Prefab, PartWorldPosition(part), PartWorldRotation(part), transform);
+            bool isRope = RopeData.IsRope(definition);
+            GameObject go = isRope
+                ? Instantiate(definition.Prefab, Vector3.zero, Quaternion.identity, transform)
+                : Instantiate(definition.Prefab, PartWorldPosition(part), PartWorldRotation(part), transform);
             go.name = $"{definition.DisplayName} #{part.Id}";
+            if (isRope && RopeData.TryGetEnds(part, out RopeEnd a, out RopeEnd b))
+                go.GetComponent<RopeVisual>()?.SetEnds(a.Anchor, b.Anchor);
             go.AddComponent<PartInstance>().Init(part.Id, part.PartId);
             PartColorizer.Apply(go, part.Color);
             spawned[part.Id] = go;

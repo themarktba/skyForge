@@ -19,5 +19,6 @@ namespace SkyForge.Parts
         Heavy = 9,     // a block whose weight is a setting ("weight", in kg): ballast
         Helium = 10,   // a balloon: pulls up with its "lift" (kg), fading out above its "height"
         Gyro = 11,     // turns its body back to a set tilt (nose up / down, roll), and can be switched on / off
+        Rope = 12,     // ties two parts together; fills no grid cells (see RopeData)
     }
 }
