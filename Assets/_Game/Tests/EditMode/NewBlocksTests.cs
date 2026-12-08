@@ -63,6 +63,17 @@ namespace SkyForge.Tests
             Assert.AreEqual(20f * -Physics.gravity.y, Balloon.LiftForce(20f, 0f, 30f), 0.01f);
         }
 
+        [Test]
+        public void Helium_Drag_IsCappedForLightBodies()
+        {
+            // A heavy body gets the full drag it asks for.
+            Assert.AreEqual(120f, Balloon.SafeDrag(120f, 100f, 0.02f), 0.001f);
+            // A 1 kg balloon on a rope: never more than half of what would stop it in one 0.02 s step (25).
+            Assert.AreEqual(25f, Balloon.SafeDrag(120f, 1f, 0.02f), 0.001f);
+            // Up / down drag is stronger than sideways, so builds settle but can still be pushed along.
+            Assert.Greater(Balloon.UpDownDragPerKg, Balloon.SideDragPerKg);
+        }
+
         // ---------- Gyroscope ----------
 
         [Test]

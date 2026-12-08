@@ -319,6 +319,11 @@ namespace SkyForge.Vehicles
             }
             ropes.Sort((a, b) => a.Id.CompareTo(b.Id)); // same order on every computer
 
+            // Which bodies hang together by rope: tiedTo[i] = the first body of body i's roped group.
+            var tiedTo = new int[bodies.Count];
+            for (int i = 0; i < tiedTo.Length; i++) tiedTo[i] = i;
+            int GroupRoot(int i) { while (tiedTo[i] != i) i = tiedTo[i]; return i; }
+
             foreach (PlacedPart rope in ropes)
             {
                 catalog.TryGet(rope.PartId, out PartDefinition definition);
@@ -339,8 +344,11 @@ namespace SkyForge.Vehicles
                     // "Limited" on all three axes = the ends stay within a sphere of the rope's length.
                     joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Limited;
                     joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Free;
-                    joint.linearLimit = new SoftJointLimit { limit = length };
+                    // Contact distance: the limit starts working a little before the rope is fully tight.
+                    // Without it a taut rope snaps on and off every physics step and the load shakes.
+                    joint.linearLimit = new SoftJointLimit { limit = length, contactDistance = Mathf.Min(0.2f, length * 0.25f) };
                     joint.enableCollision = true; // roped things still bump into each other
+                    tiedTo[GroupRoot(groupB)] = GroupRoot(groupA);
                 }
 
                 // The line: drawn between two points that move with the bodies.
@@ -351,6 +359,27 @@ namespace SkyForge.Vehicles
                 PartColorizer.Apply(line, rope.Color);
                 line.AddComponent<RopeLine>().Init(AddRopeEnd(bodyA, endA.Anchor), AddRopeEnd(bodyB, endB.Anchor), length, RopeVisual.Thickness);
                 ropeObjects.Add(line);
+            }
+
+            // Balloons steady everything they are roped to (see Balloon.SetTiedBodies).
+            var groups = new Dictionary<int, List<int>>();
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                int root = GroupRoot(i);
+                if (!groups.TryGetValue(root, out List<int> members)) groups[root] = members = new List<int>();
+                members.Add(i);
+            }
+            foreach (List<int> members in groups.Values)
+            {
+                if (members.Count < 2) continue;
+                var tied = new Rigidbody[members.Count];
+                var balloons = new List<Balloon>();
+                for (int k = 0; k < members.Count; k++)
+                {
+                    tied[k] = bodies[members[k]].Rigidbody;
+                    balloons.AddRange(tied[k].GetComponentsInChildren<Balloon>());
+                }
+                foreach (Balloon balloon in balloons) balloon.SetTiedBodies(tied, balloons.Count);
             }
         }
 

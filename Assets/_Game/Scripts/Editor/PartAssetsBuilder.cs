@@ -769,19 +769,24 @@ namespace SkyForge.EditorTools
             return SavePrefab(root, $"{PrefabFolder}/Heavy.prefab");
         }
 
-        /// <summary>Helium: a painted balloon on a small metal base (its pull acts at the part's centre).</summary>
+        /// <summary>
+        /// Helium: a full-size painted gas cell held by four metal corner posts, with a small valve on top.
+        /// A cube, so cells stack into an airship hull and ropes can tie to any face.
+        /// </summary>
         private static GameObject CreateHeliumPrefab(Material partMaterial, Material metal)
         {
             var root = new GameObject("Helium");
             root.AddComponent<BoxCollider>().size = Vector3.one;
-            GameObject balloon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            balloon.name = "Balloon";
-            Object.DestroyImmediate(balloon.GetComponent<Collider>());
-            balloon.transform.SetParent(root.transform, false);
-            balloon.transform.localPosition = new Vector3(0f, 0.08f, 0f);
-            balloon.transform.localScale = new Vector3(0.9f, 0.84f, 0.9f);
-            balloon.GetComponent<MeshRenderer>().sharedMaterial = partMaterial;
-            AddVisualCube(root.transform, "Base", metal, new Vector3(0f, -0.44f, 0f), new Vector3(0.5f, 0.12f, 0.5f))
+            AddVisualCube(root.transform, "Cell", partMaterial, Vector3.zero, new Vector3(0.94f, 0.94f, 0.94f));
+            foreach (float x in new[] { -0.45f, 0.45f })
+            {
+                foreach (float z in new[] { -0.45f, 0.45f })
+                {
+                    AddVisualCube(root.transform, "Post", metal, new Vector3(x, 0f, z), new Vector3(0.1f, 1f, 0.1f))
+                        .AddComponent<UnpaintedRenderer>();
+                }
+            }
+            AddVisualCube(root.transform, "Valve", metal, new Vector3(0f, 0.48f, 0f), new Vector3(0.24f, 0.06f, 0.24f))
                 .AddComponent<UnpaintedRenderer>();
             return SavePrefab(root, $"{PrefabFolder}/Helium.prefab");
         }
