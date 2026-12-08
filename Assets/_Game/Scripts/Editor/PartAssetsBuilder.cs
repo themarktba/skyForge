@@ -172,11 +172,46 @@ namespace SkyForge.EditorTools
             flap.SetBuoyancy(4f);
             propeller.SetBuoyancy(4f);
             floatBlock.SetBuoyancy(60f);
-            foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock })
+            // ---- New blocks: heavy, helium, gyroscope ----
+            PartDefinition heavy = EnsureDefinition("P_Heavy", "heavy", "Heavy Block", PartCategory.Structure,
+                CreateHeavyPrefab(partMaterial, metal), 50f, function: PartFunction.Heavy);
+            heavy.SetControls(
+                new[] { new PartSettingDefinition("weight", "Weight", 50f, 10f, 500f, 10f, " kg") },
+                new PartKeyDefinition[0]);
+
+            PartDefinition helium = EnsureDefinition("P_Helium", "helium", "Helium", PartCategory.Aero,
+                CreateHeliumPrefab(partMaterial, metal), 1f, function: PartFunction.Helium);
+            helium.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("lift", "Lift", 20f, 5f, 300f, 5f, " kg"),
+                    new PartSettingDefinition("height", "Float height", 30f, 5f, 200f, 5f, " m"),
+                },
+                new PartKeyDefinition[0]);
+
+            PartDefinition gyro = EnsureDefinition("P_Gyro", "gyro", "Gyroscope", PartCategory.Control,
+                CreateGyroPrefab(partMaterial, metal), 6f, powered: true, function: PartFunction.Gyro);
+            gyro.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("pitch", "Nose up / down", 0f, -60f, 60f, 5f, "°"),
+                    new PartSettingDefinition("roll", "Roll right / left", 0f, -60f, 60f, 5f, "°"),
+                    new PartSettingDefinition("strength", "Strength", 1f, 0.25f, 4f, 0.25f, "x"),
+                    PartSettingDefinition.Toggle("on", "On at start", true),
+                },
+                new[] { new PartKeyDefinition("toggle", "On / off", "<Keyboard>/g") });
+
+            heavy.SetBuoyancy(8f);   // as much as a block: it sinks
+            helium.SetBuoyancy(10f);
+            gyro.SetBuoyancy(6f);
+
+            foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
+                         heavy, helium, gyro })
                 EditorUtility.SetDirty(d);
 
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
-            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock });
+            catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
+                heavy, helium, gyro });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -683,6 +718,60 @@ namespace SkyForge.EditorTools
             AddVisualCube(root.transform, "StrapB", metal, new Vector3(0f, 0f, -0.25f), new Vector3(1f, 1f, 0.08f))
                 .AddComponent<UnpaintedRenderer>();
             return SavePrefab(root, $"{PrefabFolder}/Float.prefab");
+        }
+
+        /// <summary>Heavy block: a painted block wrapped in thick metal bands, so it looks solid and heavy.</summary>
+        private static GameObject CreateHeavyPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Heavy");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Body", partMaterial, Vector3.zero, new Vector3(0.94f, 0.94f, 0.94f));
+            foreach (float x in new[] { -0.3f, 0f, 0.3f })
+            {
+                AddVisualCube(root.transform, "Band", metal, new Vector3(x, 0f, 0f), new Vector3(0.12f, 1f, 1f))
+                    .AddComponent<UnpaintedRenderer>();
+            }
+            return SavePrefab(root, $"{PrefabFolder}/Heavy.prefab");
+        }
+
+        /// <summary>Helium: a painted balloon on a small metal base (its pull acts at the part's centre).</summary>
+        private static GameObject CreateHeliumPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Helium");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            GameObject balloon = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            balloon.name = "Balloon";
+            Object.DestroyImmediate(balloon.GetComponent<Collider>());
+            balloon.transform.SetParent(root.transform, false);
+            balloon.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            balloon.transform.localScale = new Vector3(0.9f, 0.84f, 0.9f);
+            balloon.GetComponent<MeshRenderer>().sharedMaterial = partMaterial;
+            AddVisualCube(root.transform, "Base", metal, new Vector3(0f, -0.44f, 0f), new Vector3(0.5f, 0.12f, 0.5f))
+                .AddComponent<UnpaintedRenderer>();
+            return SavePrefab(root, $"{PrefabFolder}/Helium.prefab");
+        }
+
+        /// <summary>
+        /// Gyroscope: a painted base with a metal ring that spins while it's on (the "Spinner" child)
+        /// and an arrow on top pointing at +Z, its "nose".
+        /// </summary>
+        private static GameObject CreateGyroPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Gyroscope");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Base", partMaterial, new Vector3(0f, -0.3f, 0f), new Vector3(1f, 0.4f, 1f));
+
+            var spinner = new GameObject("Spinner").transform;
+            spinner.SetParent(root.transform, false);
+            spinner.localPosition = new Vector3(0f, 0.12f, 0f);
+            AddVisualCylinder(spinner, "Ring", metal, Vector3.zero, Quaternion.identity, new Vector3(0.8f, 0.08f, 0.8f), unpainted: true);
+            AddVisualCube(spinner, "Mark", partMaterial, new Vector3(0f, 0.09f, 0.3f), new Vector3(0.12f, 0.04f, 0.16f));
+
+            // The arrow: a shaft and a head pointing forward (+Z).
+            AddVisualCube(root.transform, "ArrowShaft", partMaterial, new Vector3(0f, 0.25f, -0.05f), new Vector3(0.14f, 0.08f, 0.55f));
+            AddVisualCube(root.transform, "ArrowHead", partMaterial, new Vector3(0f, 0.25f, 0.27f), new Vector3(0.26f, 0.08f, 0.26f))
+                .transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            return SavePrefab(root, $"{PrefabFolder}/Gyroscope.prefab");
         }
 
         /// <summary>Sets up a URP Lit material as see-through (alpha blended), like its inspector would.</summary>

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Heavy
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: heavy
+  displayName: Heavy Block
+  category: 0
+  prefab: {fileID: 5031463294917632009, guid: 684f1ba56217acd4eb6b02ac646b3a41, type: 3}
+  mass: 50
+  buoyancy: 8
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 0
+  function: 9
+  settings:
+  - key: weight
+    label: Weight
+    defaultValue: 50
+    min: 10
+    max: 500
+    step: 10
+    isToggle: 0
+    unit: ' kg'
+  keys: []

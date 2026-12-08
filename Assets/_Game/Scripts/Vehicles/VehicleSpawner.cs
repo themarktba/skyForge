@@ -122,6 +122,16 @@ namespace SkyForge.Vehicles
                             case PartFunction.Wing:
                                 go.GetComponent<Wing>().Init(rb, part.Config.GetFloat(definition, "lift"));
                                 break;
+                            case PartFunction.Helium:
+                                go.GetComponent<Balloon>().Init(rb, part.Config.GetFloat(definition, "lift"),
+                                    part.Config.GetFloat(definition, "height"));
+                                break;
+                            case PartFunction.Gyro:
+                                var gyro = go.GetComponent<GyroStabilizer>();
+                                gyro.Init(rb, part.Config.GetFloat(definition, "pitch"), part.Config.GetFloat(definition, "roll"),
+                                    part.Config.GetFloat(definition, "strength"), part.Config.GetBool(definition, "on"));
+                                machine.AddGyro(gyro, part.Config.GetBinding(definition, "toggle"), definition.DisplayName);
+                                break;
                             case PartFunction.Flap:
                                 var flap = go.GetComponent<Flap>();
                                 flap.Init(rb, part.Config.GetFloat(definition, "lift"), part.Config.GetFloat(definition, "angle"));
@@ -209,6 +219,12 @@ namespace SkyForge.Vehicles
                         break;
                     case PartFunction.Flap:
                         go.AddComponent<Flap>();
+                        break;
+                    case PartFunction.Helium:
+                        go.AddComponent<Balloon>();
+                        break;
+                    case PartFunction.Gyro:
+                        go.AddComponent<GyroStabilizer>();
                         break;
                 }
             }

@@ -31,6 +31,8 @@ namespace SkyForge.Vehicles
         private readonly List<(JointActuator actuator, int plus, int minus)> actuators = new List<(JointActuator, int, int)>();
         private readonly List<(Propeller propeller, int forward, int reverse)> propellers = new List<(Propeller, int, int)>();
         private readonly List<(Flap flap, int firstKey, int secondKey)> flaps = new List<(Flap, int, int)>();
+        // Gyroscopes switch on / off each time their key goes down (wasDown remembers last frame).
+        private readonly List<(GyroStabilizer gyro, int key, bool wasDown)> gyros = new List<(GyroStabilizer, int, bool)>();
         private readonly List<InputAction> keySlots = new List<InputAction>();
         private readonly List<string> keyBindings = new List<string>(); // the binding of each slot
         private readonly List<(string binding, string label)> touchButtons = new List<(string, string)>();
@@ -154,6 +156,12 @@ namespace SkyForge.Vehicles
             if (flap.TurnSign != 0f) AddHint($"{label} turn: A / D");
         }
 
+        public void AddGyro(GyroStabilizer gyro, string toggleBinding, string label)
+        {
+            gyros.Add((gyro, CreateKey(toggleBinding, label + " on/off"), false));
+            if (CanBeDriven && !string.IsNullOrEmpty(toggleBinding)) AddHint($"{label} on / off: {KeyName(toggleBinding)}");
+        }
+
         private void AddHint(string hint)
         {
             if (!keyHints.Contains(hint)) keyHints.Add(hint); // ten thrusters on one key = one line
@@ -275,6 +283,13 @@ namespace SkyForge.Vehicles
             {
                 flap.Keys = (input.IsKeyDown(firstKey) ? 1f : 0f) - (input.IsKeyDown(secondKey) ? 1f : 0f);
                 flap.Turn = -steer; // A (steer -1) = turn left
+            }
+            for (int i = 0; i < gyros.Count; i++)
+            {
+                var (gyro, key, wasDown) = gyros[i];
+                bool down = input.IsKeyDown(key);
+                if (down && !wasDown) gyro.On = !gyro.On; // each press flips it
+                gyros[i] = (gyro, key, down);
             }
         }
 

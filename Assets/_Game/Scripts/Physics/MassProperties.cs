@@ -31,13 +31,22 @@ namespace SkyForge.VehiclePhysics
             foreach (PlacedPart part in parts)
             {
                 if (!catalog.TryGet(part.PartId, out PartDefinition definition)) continue;
-                totalMass += definition.Mass;
-                weighted += PartCenter(definition, part, cells) * definition.Mass;
+                float partMass = PartMass(definition, part);
+                totalMass += partMass;
+                weighted += PartCenter(definition, part, cells) * partMass;
             }
 
             return totalMass > 0f
                 ? new MassProperties(totalMass, weighted / totalMass)
                 : new MassProperties(0f, Vector3.zero);
+        }
+
+        /// <summary>
+        /// A part's mass in kg: its "weight" setting if it has one (the Heavy block), otherwise the part's own mass.
+        /// </summary>
+        public static float PartMass(PartDefinition definition, PlacedPart part)
+        {
+            return definition.FindSetting("weight") != null ? part.Config.GetFloat(definition, "weight") : definition.Mass;
         }
 
         /// <summary>The middle of all the cells a part fills (for a 1x1x1 part, just its cell centre).</summary>

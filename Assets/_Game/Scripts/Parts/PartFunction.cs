@@ -16,5 +16,8 @@ namespace SkyForge.Parts
         Wing = 6,     // a flat plate: pushes back against air (or water) moving through its local Y
         Propeller = 7, // pushes towards its local +Z while its keys are held
         Flap = 8,      // a wing whose back half tilts: pitch / roll / yaw control for planes (and boat rudders)
+        Heavy = 9,     // a block whose weight is a setting ("weight", in kg): ballast
+        Helium = 10,   // a balloon: pulls up with its "lift" (kg), fading out above its "height"
+        Gyro = 11,     // turns its body back to a set tilt (nose up / down, roll), and can be switched on / off
     }
 }

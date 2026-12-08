@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Helium
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: helium
+  displayName: Helium
+  category: 3
+  prefab: {fileID: 5415346259045293118, guid: 34f31b4045a40a148ba90550fb18c679, type: 3}
+  mass: 1
+  buoyancy: 10
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 0
+  function: 10
+  settings:
+  - key: lift
+    label: Lift
+    defaultValue: 20
+    min: 5
+    max: 300
+    step: 5
+    isToggle: 0
+    unit: ' kg'
+  - key: height
+    label: Float height
+    defaultValue: 30
+    min: 5
+    max: 200
+    step: 5
+    isToggle: 0
+    unit: ' m'
+  keys: []
