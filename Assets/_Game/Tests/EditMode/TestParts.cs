@@ -12,6 +12,7 @@ namespace SkyForge.Tests
         public const string Hinge = "hinge"; // a joint: doesn't weld through its top face
         public const string Seat = "seat";   // its facing is the build's forward
         public const string Wing = "wing";   // lifts; has a "lift" setting
+        public const string Helium = "helium"; // a balloon; its "lift" setting is in kg
 
         public static PartCatalog CreateCatalog()
         {
@@ -32,8 +33,12 @@ namespace SkyForge.Tests
             wing.Configure(Wing, "Wing", PartCategory.Aero, null, 3f, Vector3Int.one, false, PartFunction.Wing);
             wing.SetControls(new[] { new PartSettingDefinition("lift", "Lift", 1f, 0.25f, 3f, 0.25f) }, new PartKeyDefinition[0]);
 
+            var helium = ScriptableObject.CreateInstance<PartDefinition>();
+            helium.Configure(Helium, "Helium", PartCategory.Aero, null, 1f, Vector3Int.one, false, PartFunction.Helium);
+            helium.SetControls(new[] { new PartSettingDefinition("lift", "Lift", 20f, 5f, 300f, 5f) }, new PartKeyDefinition[0]);
+
             var catalog = ScriptableObject.CreateInstance<PartCatalog>();
-            catalog.SetParts(new[] { block, longPart, hinge, seat, wing });
+            catalog.SetParts(new[] { block, longPart, hinge, seat, wing, helium });
             return catalog;
         }
 

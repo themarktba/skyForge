@@ -541,3 +541,57 @@ Button.accent:hover {
 .zoom-button > Label {
     font-size: 40px;
 }
+
+/* ---- Several keys per action (Configure window) ---- */
+.config-panel {
+    width: 600px;
+}
+
+.key-list {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 400px;
+}
+
+.key-list .key-button {
+    min-width: 96px;
+    width: auto;
+    padding: 0 8px;
+    margin-right: 0;
+}
+
+.remove-key-button {
+    width: 30px;
+    height: 38px;
+    padding: 0;
+    margin-left: 0;
+    font-size: 18px;
+    background-color: rgb(70, 50, 54);
+}
+
+/* ---- Weight and lift numbers (top of the balance panel) ---- */
+.stat-row {
+    margin-bottom: 4px;
+}
+
+.stat {
+    font-size: 20px;
+    -unity-font-style: bold;
+    margin: 0 14px 0 0;
+    padding: 0;
+}
+
+.stat-weight { color: rgb(255, 200, 40); }
+.stat-lift { color: rgb(90, 175, 255); }
+.stat-lift.none { color: rgb(120, 130, 142); }
+
+.stat-detail {
+    font-size: 15px;
+    color: rgb(170, 180, 192);
+    margin: 0 0 6px 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.stat-detail.good { color: rgb(140, 220, 150); }

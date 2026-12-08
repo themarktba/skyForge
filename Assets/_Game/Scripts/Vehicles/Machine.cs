@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SkyForge.Building;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -167,34 +168,44 @@ namespace SkyForge.Vehicles
             if (!keyHints.Contains(hint)) keyHints.Add(hint); // ten thrusters on one key = one line
         }
 
-        private static string KeyName(string path)
+        /// <summary>A key's name for the HUD; several keys read "E or R".</summary>
+        private static string KeyName(string binding)
         {
-            if (string.IsNullOrEmpty(path)) return "(none)";
-            return InputControlPath.ToHumanReadableString(path,
-                InputControlPath.HumanReadableStringOptions.OmitDevice | InputControlPath.HumanReadableStringOptions.UseShortNames);
+            List<string> paths = PartConfig.SplitBindings(binding);
+            if (paths.Count == 0) return "(none)";
+            return string.Join(" or ", paths.ConvertAll(path => InputControlPath.ToHumanReadableString(path,
+                InputControlPath.HumanReadableStringOptions.OmitDevice | InputControlPath.HumanReadableStringOptions.UseShortNames)));
         }
 
         /// <summary>
-        /// A one-key action for a part's binding (e.g. "&lt;Keyboard&gt;/e"). Returns its slot, or -1.
+        /// One action for a part's keys (e.g. "&lt;Keyboard&gt;/e", or several joined by "|": any of them
+        /// presses it). Returns its slot, or -1. It is one slot (one bit) however many keys it has.
         /// Every player builds the same machine the same way, so the slots match on every computer.
         /// </summary>
         private int CreateKey(string binding, string label)
         {
-            if (!CanBeDriven || string.IsNullOrEmpty(binding) || keySlots.Count >= DriveInput.MaxKeys) return -1;
-            var action = new InputAction(type: InputActionType.Button, binding: binding);
+            List<string> paths = PartConfig.SplitBindings(binding);
+            if (!CanBeDriven || paths.Count == 0 || keySlots.Count >= DriveInput.MaxKeys) return -1;
+            var action = new InputAction(type: InputActionType.Button);
+            foreach (string path in paths) action.AddBinding(path);
             action.Enable();
+            AddTouchButton(paths, label);
             keySlots.Add(action);
             keyBindings.Add(binding);
-            AddTouchButton(binding, label);
             return keySlots.Count - 1;
         }
 
-        /// <summary>One on-screen button per key (parts sharing a key share the button).</summary>
-        private void AddTouchButton(string binding, string label)
+        /// <summary>
+        /// One on-screen button per action, for its first key (parts sharing a key share the button).
+        /// None if one of its keys is already on the stick or the Brake button.
+        /// </summary>
+        private void AddTouchButton(List<string> paths, string label)
         {
-            if (TouchDriveControls.StickDirectionOf(binding) != TouchDriveControls.StickDirection.None) return;
-            if (touchButtons.Exists(b => b.binding == binding)) return;
-            touchButtons.Add((binding, $"{KeyName(binding)}\n<size=75%>{label}</size>"));
+            foreach (string path in paths)
+                if (TouchDriveControls.StickDirectionOf(path) != TouchDriveControls.StickDirection.None) return;
+            string first = paths[0];
+            if (touchButtons.Exists(b => b.binding == first)) return;
+            touchButtons.Add((first, $"{KeyName(first)}\n<size=75%>{label}</size>"));
         }
 
         private void OnDestroy()

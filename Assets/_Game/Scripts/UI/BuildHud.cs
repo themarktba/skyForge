@@ -59,7 +59,7 @@ namespace SkyForge.UI
         private MultiplayerPanel multiplayerPanel;
         private readonly List<VisualElement> buildPanels = new List<VisualElement>();
         private VisualElement drivePanel;
-        private Label liftLegend, balanceHint;
+        private Label liftLegend, balanceHint, weightStat, liftStat, liftDetail;
         private VisualElement hudBox;
         private TouchDrivePanel touchDrive;
         private bool touchMode;
@@ -258,15 +258,35 @@ namespace SkyForge.UI
             hudBox.style.bottom = full.y - bottomRight.y;
         }
 
-        /// <summary>Top right: what the two markers mean, and whether the plane is balanced.</summary>
+        /// <summary>
+        /// Top right: how heavy the build is and how much it can lift, what the two markers mean,
+        /// and whether it is balanced.
+        /// </summary>
         private void BuildBalancePanel(VisualElement hud)
         {
             var panel = AddPanel(hud, "balance-panel");
+
+            // The two numbers: weight and lift, side by side.
+            var stats = new VisualElement();
+            stats.AddToClassList("row");
+            stats.AddToClassList("stat-row");
+            panel.Add(stats);
+            weightStat = new Label();
+            weightStat.AddToClassList("stat");
+            weightStat.AddToClassList("stat-weight");
+            stats.Add(weightStat);
+            liftStat = new Label();
+            liftStat.AddToClassList("stat");
+            liftStat.AddToClassList("stat-lift");
+            stats.Add(liftStat);
+            liftDetail = new Label();
+            liftDetail.AddToClassList("stat-detail");
+            panel.Add(liftDetail);
             var massLegend = new Label("\u25CF  Centre of mass");
             massLegend.AddToClassList("legend");
             massLegend.AddToClassList("legend-mass");
             panel.Add(massLegend);
-            liftLegend = new Label("\u25CF  Centre of lift (wings, flaps)");
+            liftLegend = new Label("\u25CF  Centre of lift (wings, balloons)");
             liftLegend.AddToClassList("legend");
             liftLegend.AddToClassList("legend-lift");
             panel.Add(liftLegend);
@@ -280,6 +300,7 @@ namespace SkyForge.UI
         {
             if (balance == null || liftLegend == null) return;
             BalanceInfo info = balance.Info;
+            RefreshStats(info);
             liftLegend.EnableInClassList("hidden", !info.HasLift);
             balanceHint.EnableInClassList("hidden", !info.HasLift);
             balanceHint.RemoveFromClassList("good");
@@ -299,7 +320,50 @@ namespace SkyForge.UI
                     balanceHint.text = "Lift far behind the mass:\nvery stable, but hard to take off.\nUse tail flaps to lift the nose.";
                     balanceHint.AddToClassList("warn");
                     break;
+                case LiftBalance.BalloonsAbove:
+                    balanceHint.text = "Balloons pull above the mass:\nit hangs upright.";
+                    balanceHint.AddToClassList("good");
+                    break;
+                case LiftBalance.BalloonsBeside:
+                    balanceHint.text = "Balloons pull off to one side:\nit will tip over.\nMove them over the mass.";
+                    balanceHint.AddToClassList("bad");
+                    break;
+                case LiftBalance.BalloonsBelow:
+                    balanceHint.text = "Balloons pull below the mass:\nit will flip upside down.\nPut them higher up.";
+                    balanceHint.AddToClassList("warn");
+                    break;
             }
+        }
+
+        /// <summary>The weight and lift numbers, and what they mean together.</summary>
+        private void RefreshStats(BalanceInfo info)
+        {
+            weightStat.text = $"Weight  {Kilograms(info.Mass)}";
+            liftStat.text = $"Lift  {Kilograms(info.TotalLiftKg)}";
+            liftStat.EnableInClassList("none", info.TotalLiftKg <= 0f);
+
+            // Wings only lift while moving, balloons all the time, so say which is which.
+            string detail = "";
+            if (info.BalloonLiftKg > 0f && info.WingLiftKg > 0f)
+                detail = $"Balloons {Kilograms(info.BalloonLiftKg)} + wings ~{Kilograms(info.WingLiftKg)} at 70 km/h";
+            else if (info.WingLiftKg > 0f)
+                detail = "Wings: about this much at 70 km/h";
+            if (info.BalloonLiftKg > 0f && info.HasParts)
+            {
+                if (detail.Length > 0) detail += "\n";
+                detail += info.BalloonLiftKg > info.Mass
+                    ? "Balloons alone can lift it"
+                    : $"Balloons need {Kilograms(info.Mass - info.BalloonLiftKg)} more to lift it";
+            }
+            liftDetail.text = detail;
+            liftDetail.EnableInClassList("hidden", detail.Length == 0);
+            liftDetail.EnableInClassList("good", info.BalloonLiftKg > info.Mass);
+        }
+
+        /// <summary>"315 kg", or "1.2 t" for big builds.</summary>
+        private static string Kilograms(float kg)
+        {
+            return kg >= 1000f ? $"{kg / 1000f:0.0} t" : $"{Mathf.RoundToInt(kg)} kg";
         }
 
         /// <summary>Drive mode bar: back-to-build button, speed, and a reminder of the keys.</summary>

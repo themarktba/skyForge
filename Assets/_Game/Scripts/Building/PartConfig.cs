@@ -37,6 +37,14 @@ namespace SkyForge.Building
             return new PartConfig(copy, keybinds);
         }
 
+        /// <summary>Most keys one action can have (e.g. a thruster on Space, Shift and the gamepad A button).</summary>
+        public const int MaxKeysPerAction = 4;
+        /// <summary>Separates several keys in one stored value: "&lt;Keyboard&gt;/e|&lt;Keyboard&gt;/r".</summary>
+        public const char KeySeparator = '|';
+
+        /// <summary>Sets every key of an action (none = the action has no key at all).</summary>
+        public PartConfig WithKeybinds(string action, IEnumerable<string> bindings) => WithKeybind(action, JoinBindings(bindings));
+
         public PartConfig WithKeybind(string action, string binding)
         {
             var copy = new SortedDictionary<string, string>(keybinds) { [action] = binding };
@@ -60,13 +68,37 @@ namespace SkyForge.Building
 
         public bool GetBool(PartDefinition definition, string key) => GetFloat(definition, key) >= 0.5f;
 
-        /// <summary>The key's Input System path, or its default binding.</summary>
+        /// <summary>
+        /// The action's keys as one value (Input System paths joined by <see cref="KeySeparator"/>), or its
+        /// default key if the player never changed it. "" = the player removed every key.
+        /// </summary>
         public string GetBinding(PartDefinition definition, string action)
         {
-            if (keybinds.TryGetValue(action, out string binding) && !string.IsNullOrEmpty(binding)) return binding;
+            if (keybinds.TryGetValue(action, out string binding)) return binding ?? "";
             PartKeyDefinition key = definition != null ? definition.FindKey(action) : null;
             return key != null ? key.defaultBinding : "";
         }
+
+        /// <summary>The action's keys, one Input System path each.</summary>
+        public List<string> GetBindings(PartDefinition definition, string action) => SplitBindings(GetBinding(definition, action));
+
+        /// <summary>"a|b" -> [a, b]. Empty parts and repeats are dropped; at most <see cref="MaxKeysPerAction"/>.</summary>
+        public static List<string> SplitBindings(string combined)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(combined)) return result;
+            foreach (string path in combined.Split(KeySeparator))
+            {
+                string trimmed = path.Trim();
+                if (trimmed.Length == 0 || result.Contains(trimmed)) continue;
+                result.Add(trimmed);
+                if (result.Count == MaxKeysPerAction) break;
+            }
+            return result;
+        }
+
+        public static string JoinBindings(IEnumerable<string> bindings) =>
+            bindings == null ? "" : string.Join(KeySeparator.ToString(), SplitBindings(string.Join(KeySeparator.ToString(), bindings)));
 
         /// <summary>Builds a config from save-file pairs.</summary>
         public static PartConfig From(IEnumerable<KeyValuePair<string, string>> settingPairs, IEnumerable<KeyValuePair<string, string>> keybindPairs)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using SkyForge.Building;
 using SkyForge.Parts;
@@ -10,6 +11,7 @@ namespace SkyForge.UI
     /// <summary>
     /// The Configure window: shows one part's settings (with - / + buttons) and its keys.
     /// Click a key button, then press any key or gamepad button to bind it (Esc cancels).
+    /// Each action can have several keys (up to <see cref="PartConfig.MaxKeysPerAction"/>): + adds one, x removes one.
     /// Every change is an undoable <see cref="ConfigurePartCommand"/>.
     /// </summary>
     public sealed class ConfigPanel
@@ -95,7 +97,7 @@ namespace SkyForge.UI
 
             if (definition.Keys.Count > 0)
             {
-                body.Add(MakeLabel("Keys (click, then press a key)", "section-label"));
+                body.Add(MakeLabel("Keys (click one to change it, + adds another)", "section-label"));
                 foreach (PartKeyDefinition key in definition.Keys) body.Add(KeyRow(definition, config, key));
             }
 
@@ -139,10 +141,39 @@ namespace SkyForge.UI
             row.AddToClassList("config-row");
             row.Add(MakeLabel(key.label, "config-label"));
 
-            Button button = null;
-            button = MakeButton(KeyName(config.GetBinding(definition, key.action)), () => StartRebind(key.action, button), "key-button");
-            row.Add(button);
+            // One button per key: click it to change that key, x to remove it, + to add another.
+            var keys = new VisualElement();
+            keys.AddToClassList("row");
+            keys.AddToClassList("key-list");
+            row.Add(keys);
+
+            List<string> bindings = config.GetBindings(definition, key.action);
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                int index = i;
+                Button button = null;
+                button = MakeButton(KeyName(bindings[i]), () => StartRebind(key.action, index, button), "key-button");
+                keys.Add(button);
+                keys.Add(MakeButton("×", () => RemoveKey(key.action, index), "remove-key-button"));
+            }
+            if (bindings.Count == 0) keys.Add(MakeLabel("no key", "config-value"));
+            if (bindings.Count < PartConfig.MaxKeysPerAction)
+            {
+                Button add = null;
+                add = MakeButton("+", () => StartRebind(key.action, -1, add), "step-button");
+                add.tooltip = "Add another key";
+                keys.Add(add);
+            }
             return row;
+        }
+
+        private void RemoveKey(string action, int index)
+        {
+            if (!model.TryGetPart(partId, out PlacedPart part) || !model.Catalog.TryGet(part.PartId, out PartDefinition definition)) return;
+            List<string> bindings = part.Config.GetBindings(definition, action);
+            if (index < 0 || index >= bindings.Count) return;
+            bindings.RemoveAt(index);
+            Apply(part.Config.WithKeybinds(action, bindings));
         }
 
         // ---------- Changing values ----------
@@ -170,7 +201,8 @@ namespace SkyForge.UI
 
         // ---------- Key binding ----------
 
-        private void StartRebind(string action, Button button)
+        /// <param name="index">Which of the action's keys to change, or -1 to add a new one.</param>
+        private void StartRebind(string action, int index, Button button)
         {
             CancelRebind(refresh: false); // (refreshing would replace the button we're about to relabel)
             button.text = "Press a key...";
@@ -189,7 +221,12 @@ namespace SkyForge.UI
                 {
                     string path = operation.action.bindings[0].effectivePath;
                     FinishRebind();
-                    if (model.TryGetPart(partId, out PlacedPart part)) Apply(part.Config.WithKeybind(action, path));
+                    if (!model.TryGetPart(partId, out PlacedPart part) || !model.Catalog.TryGet(part.PartId, out PartDefinition definition)) return;
+                    List<string> bindings = part.Config.GetBindings(definition, action);
+                    if (bindings.Contains(path)) { Refresh(); return; } // already one of its keys
+                    if (index >= 0 && index < bindings.Count) bindings[index] = path;
+                    else bindings.Add(path);
+                    Apply(part.Config.WithKeybinds(action, bindings));
                 })
                 .OnCancel(_ =>
                 {

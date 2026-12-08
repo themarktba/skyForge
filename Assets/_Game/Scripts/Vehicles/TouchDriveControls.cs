@@ -34,6 +34,13 @@ namespace SkyForge.Vehicles
         public static bool IsDown(string binding)
         {
             if (string.IsNullOrEmpty(binding)) return false;
+            // Several keys in one ("<Keyboard>/e|<Keyboard>/r"): any of them counts.
+            if (binding.IndexOf(SkyForge.Building.PartConfig.KeySeparator) >= 0)
+            {
+                foreach (string one in SkyForge.Building.PartConfig.SplitBindings(binding))
+                    if (IsDown(one)) return true;
+                return false;
+            }
             if (heldBindings.Contains(binding)) return true;
             switch (StickDirectionOf(binding))
             {
