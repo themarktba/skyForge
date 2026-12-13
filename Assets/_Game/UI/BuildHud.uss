@@ -595,3 +595,79 @@ Button.accent:hover {
 }
 
 .stat-detail.good { color: rgb(140, 220, 150); }
+
+/* ---- Missions ---- */
+.coins {
+    color: rgb(255, 210, 90);
+    font-size: 17px;
+    -unity-font-style: bold;
+    margin: 0 8px;
+}
+
+.missions-panel {
+    top: 70px;
+    left: 50%;
+    translate: -50% 0;
+    width: 600px;
+    max-height: 520px;
+    padding: 12px;
+}
+
+.mission-row {
+    padding: 6px 6px;
+}
+
+.mission-description {
+    color: rgb(185, 195, 208);
+    font-size: 15px;
+    white-space: normal;
+    margin: 2px 6px 4px 6px;
+}
+
+.mission-done {
+    color: rgb(140, 220, 150);
+    font-size: 16px;
+    margin: 0 8px;
+}
+
+.mission-bar {
+    top: 12px;
+    left: 12px;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+}
+
+.mission-title {
+    color: rgb(255, 196, 110);
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin-right: 10px;
+}
+
+.mission-time {
+    color: rgb(235, 240, 245);
+    font-size: 18px;
+    min-width: 70px;
+    margin-right: 10px;
+}
+
+.mission-result {
+    top: 38%;
+    left: 50%;
+    translate: -50% -50%;
+    width: 440px;
+    padding: 16px;
+    align-items: center;
+}
+
+.mission-result-title {
+    color: rgb(140, 220, 150);
+    font-size: 30px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+}
+
+.mission-result-title.failed {
+    color: rgb(255, 140, 120);
+}

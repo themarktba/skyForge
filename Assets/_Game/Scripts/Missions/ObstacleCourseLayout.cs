@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SkyForge.Missions
+{
+    /// <summary>
+    /// Where everything on an obstacle course is, as plain data (no GameObjects), plus the rules:
+    /// touching a spike, falling off and crossing the finish.
+    ///
+    /// Positions are "course space": metres from the middle of the start line, on top of the deck
+    /// (y = 0 is the road). The course runs towards +Z, the way a seat faces when it is built unturned.
+    /// <see cref="ObstacleCourse"/> builds it in the world at <see cref="Origin"/>.
+    /// </summary>
+    public sealed class ObstacleCourseLayout
+    {
+        /// <summary>A straight piece of road: from <see cref="StartZ"/> to <see cref="EndZ"/>, full width.</summary>
+        public readonly struct Deck
+        {
+            public readonly float StartZ, EndZ;
+            public Deck(float startZ, float endZ) { StartZ = startZ; EndZ = endZ; }
+        }
+
+        /// <summary>A ramp: rises from 0 to <see cref="Height"/> between StartZ and EndZ.</summary>
+        public readonly struct Ramp
+        {
+            public readonly float StartZ, EndZ, Height, Width;
+            public Ramp(float startZ, float endZ, float height, float width) { StartZ = startZ; EndZ = endZ; Height = height; Width = width; }
+        }
+
+        /// <summary>Spike size: a pointed metal cone this wide at the bottom and this tall.</summary>
+        public const float SpikeWidth = 0.8f;
+        public const float SpikeHeight = 1f;
+        /// <summary>The seat this far below the road = fell off (into the gap or over the side).</summary>
+        public const float FallDepth = 2.5f;
+
+        /// <summary>Where course space (0,0,0) is in the world.</summary>
+        public Vector3 Origin;
+        /// <summary>How high the road is above the ground: the gap drops this far.</summary>
+        public float DeckHeight = 3f;
+        public float Width = 8f;
+        /// <summary>Where the seat is put at the start (course space).</summary>
+        public Vector3 Start = new Vector3(0f, 0f, -4f);
+        /// <summary>Crossing this Z (with the seat on the road) wins.</summary>
+        public float FinishZ;
+        public readonly List<Deck> Decks = new List<Deck>();
+        public readonly List<Ramp> Ramps = new List<Ramp>();
+        /// <summary>Spike positions: the middle of each spike's base, on the road.</summary>
+        public readonly List<Vector3> Spikes = new List<Vector3>();
+
+        /// <summary>
+        /// Mission 1: three rows of spikes to steer around (gap right, gap left, gap in the middle),
+        /// then a ramp and a 4 m gap, then the finish.
+        /// East of the build zone (the lake is to the north), so it doesn't get in the way of normal driving.
+        /// </summary>
+        public static ObstacleCourseLayout FirstCourse()
+        {
+            var layout = new ObstacleCourseLayout { Origin = new Vector3(70f, 0f, -20f), FinishZ = 105f };
+            layout.Decks.Add(new Deck(-10f, 68f));
+            layout.Decks.Add(new Deck(72f, 135f));            // the 4 m gap is between 68 and 72; room to stop after the finish
+            layout.Ramps.Add(new Ramp(56f, 68f, 1.2f, 6f));    // a gentle ramp right up to the edge
+
+            // Row 1: spikes on the left, way through on the right.
+            foreach (float x in new[] { -3.5f, -2.6f, -1.7f, -0.8f }) layout.Spikes.Add(new Vector3(x, 0f, 15f));
+            // Row 2: spikes on the right, way through on the left.
+            foreach (float x in new[] { 0.8f, 1.7f, 2.6f, 3.5f }) layout.Spikes.Add(new Vector3(x, 0f, 27f));
+            // Row 3: spikes at both sides, way through in the middle.
+            foreach (float x in new[] { -3.5f, -2.6f, 2.6f, 3.5f }) layout.Spikes.Add(new Vector3(x, 0f, 39f));
+            return layout;
+        }
+
+        public Vector3 ToWorld(Vector3 coursePoint) => Origin + Vector3.up * DeckHeight + coursePoint;
+        public Vector3 ToCourse(Vector3 worldPoint) => worldPoint - Origin - Vector3.up * DeckHeight;
+
+        /// <summary>
+        /// True if a ball (a wheel, or a corner of a part) at <paramref name="coursePoint"/> with
+        /// <paramref name="radius"/> touches the spike standing at <paramref name="spike"/>.
+        /// The spike counts as a cylinder as wide as its base: simple, and a little generous.
+        /// </summary>
+        public static bool TouchesSpike(Vector3 coursePoint, float radius, Vector3 spike)
+        {
+            float bottom = coursePoint.y - radius;
+            if (bottom > spike.y + SpikeHeight) return false; // above its tip
+            if (coursePoint.y + radius < spike.y) return false; // below it (under the road)
+            var flat = new Vector2(coursePoint.x - spike.x, coursePoint.z - spike.z);
+            return flat.magnitude < SpikeWidth * 0.5f + radius;
+        }
+
+        /// <summary>True once the seat has dropped well below the road (into the gap, or off the side).</summary>
+        public static bool HasFallen(Vector3 seatCoursePoint) => seatCoursePoint.y < -FallDepth;
+
+        /// <summary>True when the seat is past the finish line, on the road.</summary>
+        public bool IsPastFinish(Vector3 seatCoursePoint)
+        {
+            return seatCoursePoint.z > FinishZ && Mathf.Abs(seatCoursePoint.x) < Width * 0.5f + 1f && !HasFallen(seatCoursePoint);
+        }
+    }
+}

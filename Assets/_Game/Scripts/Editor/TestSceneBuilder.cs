@@ -2,6 +2,7 @@ using System.IO;
 using System.Linq;
 using SkyForge.Building;
 using SkyForge.Core;
+using SkyForge.Missions;
 using SkyForge.Networking;
 using SkyForge.Parts;
 using SkyForge.UI;
@@ -36,6 +37,9 @@ namespace SkyForge.EditorTools
         private const string WaterMaterialPath = "Assets/_Game/Materials/M_Water.mat";
         private const string PoolMaterialPath = "Assets/_Game/Materials/M_PoolWall.mat";
         private const string GroundMeshPath = "Assets/_Game/Materials/Ground.asset";
+        private const string CourseRoadMaterialPath = "Assets/_Game/Materials/M_CourseRoad.mat";
+        private const string SpikeMaterialPath = "Assets/_Game/Materials/M_Spike.mat";
+        private const string FinishMaterialPath = "Assets/_Game/Materials/M_Finish.mat";
 
         // The lake: a 100 x 100 m hole in the ground north of the build zone, 8 m deep,
         // with a ramp from the build-zone side down to the lake floor.
@@ -150,6 +154,16 @@ namespace SkyForge.EditorTools
             var driveSync = syncObject.AddComponent<NetworkDriveSync>();
             SetReferences(driveSync, ("modes", modes));
 
+            // Missions: builds a mission's course when it starts and watches for the finish / spikes / falls.
+            var missionsObject = new GameObject("Missions");
+            var missions = missionsObject.AddComponent<MissionRunner>();
+            SetReferences(missions,
+                ("modes", modes),
+                ("roadMaterial", CreateOrUpdatePlainMaterial(CourseRoadMaterialPath, new Color(0.46f, 0.47f, 0.5f))),
+                ("wallMaterial", AssetDatabase.LoadAssetAtPath<Material>(PoolMaterialPath)),
+                ("spikeMaterial", CreateOrUpdatePlainMaterial(SpikeMaterialPath, new Color(0.78f, 0.14f, 0.1f))),
+                ("finishMaterial", CreateOrUpdatePlainMaterial(FinishMaterialPath, new Color(1f, 0.78f, 0.18f))));
+
             var hudObject = new GameObject("BuildHUD");
             var document = hudObject.AddComponent<UIDocument>();
             document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PartAssetsBuilder.PanelSettingsPath);
@@ -162,6 +176,7 @@ namespace SkyForge.EditorTools
                 ("sync", sync),
                 ("touch", touch),
                 ("orbitCamera", camera.GetComponent<OrbitCamera>()),
+                ("missions", missions),
                 ("styleSheet", AssetDatabase.LoadAssetAtPath<StyleSheet>(PartAssetsBuilder.HudStylePath)));
         }
 

@@ -235,10 +235,11 @@ namespace SkyForge.Vehicles
 
         private Body SpawnBody(List<PlacedPart> parts, PartCatalog catalog, string name, Dictionary<int, GameObject> partObjects)
         {
-            // The root sits at the build origin, so every part keeps the exact position it was built at.
+            // The root sits at the build origin (moved along with this spawner, e.g. to a mission's start),
+            // so every part keeps the exact position it was built at.
             var root = new GameObject(name);
             root.transform.SetParent(transform, false);
-            root.transform.position = Vector3.up * spawnLift;
+            root.transform.localPosition = Vector3.up * spawnLift;
 
             foreach (PlacedPart part in parts)
             {

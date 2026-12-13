@@ -99,9 +99,27 @@ namespace SkyForge.Core
                 DriveRequested();
                 return;
             }
+            spawner.transform.position = Vector3.zero; // right where it was built
             StartDrive(Model, simulate: true);
             TakeSeat(spawner.SeatIds.Count > 0 ? spawner.SeatIds[0] : 0);
         }
+
+        /// <summary>
+        /// Drives the build somewhere else (a mission's start): every part is moved by <paramref name="offset"/>.
+        /// Solo only: returns false in co-op, or if there is nothing to drive.
+        /// </summary>
+        public bool EnterDriveAt(Vector3 offset)
+        {
+            if (Model.Count == 0 || DriveRequested != null) return false;
+            if (Mode == GameMode.Drive) StopDrive();
+            spawner.transform.position = offset;
+            StartDrive(Model, simulate: true);
+            TakeSeat(spawner.SeatIds.Count > 0 ? spawner.SeatIds[0] : 0);
+            return true;
+        }
+
+        /// <summary>True in a co-op game (Drive / Build go through the host).</summary>
+        public bool IsCoop => DriveRequested != null;
 
         /// <summary>The Build button: back to building (in co-op: for everyone).</summary>
         public void EnterBuild()
@@ -149,6 +167,7 @@ namespace SkyForge.Core
         {
             if (Mode == GameMode.Build) return;
             spawner.Despawn();
+            spawner.transform.position = Vector3.zero;
             orbitCamera.StopFollowing();
             Driven = null;
             Riding = null;

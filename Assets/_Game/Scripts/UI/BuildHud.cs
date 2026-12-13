@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SkyForge.Building;
 using SkyForge.Core;
+using SkyForge.Missions;
 using SkyForge.Networking;
 using SkyForge.Parts;
 using SkyForge.Saving;
@@ -32,6 +33,8 @@ namespace SkyForge.UI
         [SerializeField] private TouchGestures touch;
         [Tooltip("Optional: the camera, for the on-screen zoom buttons.")]
         [SerializeField] private OrbitCamera orbitCamera;
+        [Tooltip("Runs missions (optional: no Missions button without it).")]
+        [SerializeField] private MissionRunner missions;
         [SerializeField] private StyleSheet styleSheet;
 
         // Our own starter palette. A full colour picker can come later.
@@ -62,6 +65,9 @@ namespace SkyForge.UI
         private Label liftLegend, balanceHint, weightStat, liftStat, liftDetail;
         private VisualElement hudBox;
         private TouchDrivePanel touchDrive;
+        private MissionsPanel missionsPanel;
+        private Button missionsButton;
+        private Label coinsLabel;
         private bool touchMode;
         private Rect lastSafeArea;
         private Vector2Int lastScreenSize;
@@ -90,6 +96,9 @@ namespace SkyForge.UI
         {
             UpdateTouchMode();
             UpdateSafeArea();
+            missionsPanel?.Update();
+            // Missions are solo only: no button while in a co-op game.
+            missionsButton?.EnableInClassList("hidden", modes.IsCoop);
             if (modes.Mode != GameMode.Drive) return;
             var riding = modes.Riding;
             float kmh = riding != null ? Mathf.Abs(riding.ForwardSpeed) * 3.6f : 0f;
@@ -110,6 +119,7 @@ namespace SkyForge.UI
             }
             if (balance != null) balance.Changed -= RefreshBalance;
             if (configPanel != null) controller.ConfigureRequested -= configPanel.Open;
+            if (missions != null) missions.Changed -= RefreshCoins;
         }
 
         private void BuildLayout()
@@ -138,6 +148,18 @@ namespace SkyForge.UI
                 // Co-op: host or join a game.
                 multiplayerPanel = new MultiplayerPanel(hud, session, sync);
                 AddButton(top, "Play together", "Build together with friends", multiplayerPanel.Toggle, "small-button").AddToClassList("wide-button");
+            }
+            if (missions != null)
+            {
+                // Missions: challenges that pay coins. The panel lives outside the build panels so its
+                // mission bar and result window can show while driving.
+                missionsPanel = new MissionsPanel(hud, missions);
+                missionsButton = AddButton(top, "Missions", "Challenges that earn coins", missionsPanel.Toggle, "small-button");
+                coinsLabel = new Label();
+                coinsLabel.AddToClassList("coins");
+                top.Add(coinsLabel);
+                missions.Changed += RefreshCoins;
+                RefreshCoins();
             }
             driveButton = AddButton(top, "Drive", "Drive your build (Enter)", modes.EnterDrive, "small-button");
             driveButton.AddToClassList("accent");
@@ -412,9 +434,15 @@ namespace SkyForge.UI
                 buildsPanel.Close();
                 configPanel.Close();
                 multiplayerPanel?.Close();
+                missionsPanel?.Close();
             }
 
             RefreshDriveInfo();
+        }
+
+        private void RefreshCoins()
+        {
+            if (coinsLabel != null && missionsPanel != null) coinsLabel.text = missionsPanel.CoinsText;
         }
 
         /// <summary>Drive bar: which seat you're in, and the keys of the machine you drive.</summary>
