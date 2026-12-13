@@ -30,4 +30,5 @@ MonoBehaviour:
     step: 0.5
     isToggle: 0
     unit: ' m'
+    zeroText: 
   keys: []

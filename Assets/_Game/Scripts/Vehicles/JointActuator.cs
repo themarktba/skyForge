@@ -8,6 +8,7 @@ namespace SkyForge.Vehicles
     ///          With "return to centre" on, letting go swings it back to 0.
     ///   Motor: the keys spin it forwards / backwards at the set speed; letting go holds it still.
     ///          With "return to 0°" on, letting go turns it back to where it started instead.
+    ///          With a max angle (above 0) it can only turn that far either way from where it started.
     /// The <see cref="Machine"/> sets <see cref="Input"/> (-1..1) every frame.
     /// </summary>
     public class JointActuator : MonoBehaviour
@@ -27,7 +28,7 @@ namespace SkyForge.Vehicles
         public float TargetAngle { get; private set; }
 
         private float speed;     // hinge: degrees/second the target moves; motor: degrees/second it spins
-        private float limit;     // hinge only, degrees either way
+        private float limit;     // degrees either way; motor: 0 = no limit
         private bool selfCentre; // hinge: return to centre; motor: return to 0°
         private float strength;  // motor: max torque; hinge: spring stiffness
 
@@ -70,9 +71,11 @@ namespace SkyForge.Vehicles
             joint.spring = new JointSpring { spring = strength, damper = strength * 0.08f, targetPosition = 0f };
         }
 
-        public void InitMotor(HingeJoint joint, float degreesPerSecond, float maxTorque, bool returnToZero = false)
+        public void InitMotor(HingeJoint joint, float degreesPerSecond, float maxTorque, bool returnToZero = false,
+            float maxAngle = 0f)
         {
             Type = Kind.Motor;
+            limit = maxAngle;
             selfCentre = returnToZero;
             Joint = joint;
             speed = degreesPerSecond;
@@ -104,6 +107,13 @@ namespace SkyForge.Vehicles
                 {
                     // Turn back towards 0° (the shorter way round), slowing down as it gets close.
                     velocity = Mathf.Clamp(-MotorAngle() * ReturnGain, -speed, speed);
+                }
+                if (limit > 0f)
+                {
+                    // Near the max angle it slows down and stops at it (and pushes back if it went past).
+                    float angle = MotorAngle();
+                    velocity = Mathf.Min(velocity, (limit - angle) * ReturnGain);
+                    velocity = Mathf.Max(velocity, (-limit - angle) * ReturnGain);
                 }
                 // Otherwise letting go = target speed 0, so the motor holds its position like a brake.
                 Joint.motor = new JointMotor { targetVelocity = velocity, force = strength, freeSpin = false };

@@ -207,6 +207,7 @@ namespace SkyForge.UI
 
         private static string FormatValue(float value, PartSettingDefinition setting)
         {
+            if (!string.IsNullOrEmpty(setting.zeroText) && Mathf.Approximately(value, 0f)) return setting.zeroText;
             string number = Mathf.Approximately(value, Mathf.Round(value))
                 ? Mathf.RoundToInt(value).ToString(CultureInfo.InvariantCulture)
                 : value.ToString("0.##", CultureInfo.InvariantCulture);

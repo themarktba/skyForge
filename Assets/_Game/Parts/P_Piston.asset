@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 0.5
     isToggle: 0
     unit: ' m'
+    zeroText: 
   - key: speed
     label: Speed
     defaultValue: 1
@@ -38,6 +39,7 @@ MonoBehaviour:
     step: 0.25
     isToggle: 0
     unit: ' m/s'
+    zeroText: 
   - key: strength
     label: Strength
     defaultValue: 1
@@ -46,6 +48,7 @@ MonoBehaviour:
     step: 0.25
     isToggle: 0
     unit: x
+    zeroText: 
   - key: hold
     label: Hold the key to keep it out
     defaultValue: 0
@@ -54,6 +57,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   keys:
   - action: extend
     label: Out / in

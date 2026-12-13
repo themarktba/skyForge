@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 100
     isToggle: 0
     unit: ' N'
+    zeroText: 
   keys:
   - action: thrust
     label: Thrust

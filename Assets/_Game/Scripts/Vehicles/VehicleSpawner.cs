@@ -339,7 +339,7 @@ namespace SkyForge.Vehicles
             if (isMotor)
             {
                 actuator.InitMotor(joint, config.GetFloat(definition, "speed"), config.GetFloat(definition, "strength"),
-                    config.GetBool(definition, "zero"));
+                    config.GetBool(definition, "zero"), config.GetFloat(definition, "maxangle"));
             }
             else
             {

@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 15
     isToggle: 0
     unit: "\xB0/s"
+    zeroText: 
   - key: limit
     label: Max angle
     defaultValue: 90
@@ -38,6 +39,7 @@ MonoBehaviour:
     step: 15
     isToggle: 0
     unit: "\xB0"
+    zeroText: 
   - key: strength
     label: Strength
     defaultValue: 1
@@ -46,6 +48,7 @@ MonoBehaviour:
     step: 0.25
     isToggle: 0
     unit: x
+    zeroText: 
   - key: centre
     label: Return to centre
     defaultValue: 1
@@ -54,6 +57,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   - key: steer
     label: Follow steering (A/D)
     defaultValue: 0
@@ -62,6 +66,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   keys:
   - action: plus
     label: Turn +

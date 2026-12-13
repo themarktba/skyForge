@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 0.25
     isToggle: 0
     unit: x
+    zeroText: 
   - key: damping
     label: Damping
     defaultValue: 1
@@ -38,6 +39,7 @@ MonoBehaviour:
     step: 0.25
     isToggle: 0
     unit: x
+    zeroText: 
   - key: travel
     label: Travel
     defaultValue: 0.3
@@ -46,4 +48,5 @@ MonoBehaviour:
     step: 0.05
     isToggle: 0
     unit: ' m'
+    zeroText: 
   keys: []

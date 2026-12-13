@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 5
     isToggle: 0
     unit: "\xB0"
+    zeroText: 
   - key: lift
     label: Lift
     defaultValue: 1
@@ -38,6 +39,7 @@ MonoBehaviour:
     step: 0.25
     isToggle: 0
     unit: x
+    zeroText: 
   - key: pitch
     label: Use its keys
     defaultValue: 1
@@ -46,6 +48,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   - key: turn
     label: Turn with A / D
     defaultValue: 1
@@ -54,6 +57,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   - key: invert
     label: Reverse
     defaultValue: 0
@@ -62,6 +66,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   keys:
   - action: up
     label: Nose up / right

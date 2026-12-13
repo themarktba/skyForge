@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 5
     isToggle: 0
     unit: ' kg'
+    zeroText: 
   - key: height
     label: Float height
     defaultValue: 30
@@ -38,4 +39,5 @@ MonoBehaviour:
     step: 5
     isToggle: 0
     unit: ' m'
+    zeroText: 
   keys: []

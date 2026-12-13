@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   - key: invert
     label: Reverse steering
     defaultValue: 0
@@ -38,6 +39,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   - key: drive
     label: Motor
     defaultValue: 1
@@ -46,4 +48,5 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   keys: []

@@ -30,6 +30,7 @@ MonoBehaviour:
     step: 30
     isToggle: 0
     unit: "\xB0/s"
+    zeroText: 
   - key: strength
     label: Strength
     defaultValue: 800
@@ -38,6 +39,16 @@ MonoBehaviour:
     step: 50
     isToggle: 0
     unit: ' Nm'
+    zeroText: 
+  - key: maxangle
+    label: Max angle
+    defaultValue: 0
+    min: 0
+    max: 180
+    step: 15
+    isToggle: 0
+    unit: "\xB0"
+    zeroText: No limit
   - key: zero
     label: "Return to 0\xB0 when let go"
     defaultValue: 0
@@ -46,6 +57,7 @@ MonoBehaviour:
     step: 1
     isToggle: 1
     unit: 
+    zeroText: 
   keys:
   - action: forward
     label: Spin +

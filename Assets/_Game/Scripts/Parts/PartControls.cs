@@ -17,6 +17,7 @@ namespace SkyForge.Parts
         public float step = 1f;
         public bool isToggle;
         public string unit = "";      // shown after the number, e.g. "°/s"
+        public string zeroText = "";  // shown instead of the number when it is 0 (e.g. "No limit"); "" = show 0
 
         public PartSettingDefinition() { }
 

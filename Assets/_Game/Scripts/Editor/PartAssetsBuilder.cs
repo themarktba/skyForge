@@ -110,6 +110,7 @@ namespace SkyForge.EditorTools
                 {
                     new PartSettingDefinition("speed", "Speed", 360f, 30f, 1440f, 30f, "°/s"),
                     new PartSettingDefinition("strength", "Strength", 800f, 50f, 8000f, 50f, " Nm"),
+                    new PartSettingDefinition("maxangle", "Max angle", 0f, 0f, 180f, 15f, "°") { zeroText = "No limit" },
                     PartSettingDefinition.Toggle("zero", "Return to 0° when let go", false),
                 },
                 new[]
