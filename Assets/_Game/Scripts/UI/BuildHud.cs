@@ -99,7 +99,8 @@ namespace SkyForge.UI
             missionsPanel?.Update();
             // Missions are solo only: no button while in a co-op game.
             missionsButton?.EnableInClassList("hidden", modes.IsCoop);
-            if (modes.Mode != GameMode.Drive) return;
+            // speedLabel is null until the HUD is built (Unity can call Update before that, e.g. right after a reload).
+            if (modes.Mode != GameMode.Drive || speedLabel == null) return;
             var riding = modes.Riding;
             float kmh = riding != null ? Mathf.Abs(riding.ForwardSpeed) * 3.6f : 0f;
             speedLabel.text = $"{kmh:0} km/h";
@@ -142,19 +143,19 @@ namespace SkyForge.UI
             // Save / load window, opened from the top bar.
             var library = new BuildLibrary(controller.Model, controller.History, new BuildStorage(BuildStorage.DefaultDirectory));
             buildsPanel = new BuildsPanel(hud, library, () => controller.Model.Count, () => sync == null || !sync.IsGuest);
-            AddButton(top, "Builds", "Save / load builds", buildsPanel.Toggle, "small-button");
+            AddButton(top, "Builds", "Save / load builds", () => ToggleWindow(buildsPanel.Toggle, buildsPanel.IsOpen), "small-button");
             if (session != null && sync != null)
             {
                 // Co-op: host or join a game.
                 multiplayerPanel = new MultiplayerPanel(hud, session, sync);
-                AddButton(top, "Play together", "Build together with friends", multiplayerPanel.Toggle, "small-button").AddToClassList("wide-button");
+                AddButton(top, "Play together", "Build together with friends", () => ToggleWindow(multiplayerPanel.Toggle, multiplayerPanel.IsOpen), "small-button").AddToClassList("wide-button");
             }
             if (missions != null)
             {
                 // Missions: challenges that pay coins. The panel lives outside the build panels so its
                 // mission bar and result window can show while driving.
                 missionsPanel = new MissionsPanel(hud, missions);
-                missionsButton = AddButton(top, "Missions", "Challenges that earn coins", missionsPanel.Toggle, "small-button");
+                missionsButton = AddButton(top, "Missions", "Challenges that earn coins", () => ToggleWindow(missionsPanel.Toggle, missionsPanel.IsOpen), "small-button");
                 coinsLabel = new Label();
                 coinsLabel.AddToClassList("coins");
                 top.Add(coinsLabel);
@@ -438,6 +439,22 @@ namespace SkyForge.UI
             }
 
             RefreshDriveInfo();
+        }
+
+        /// <summary>
+        /// The top bar's windows sit in the same place, so only one is open at a time:
+        /// opening one closes the others (and the part settings window).
+        /// </summary>
+        private void ToggleWindow(System.Action toggle, bool isOpen)
+        {
+            if (!isOpen)
+            {
+                buildsPanel?.Close();
+                multiplayerPanel?.Close();
+                missionsPanel?.Close();
+                configPanel?.Close();
+            }
+            toggle();
         }
 
         private void RefreshCoins()

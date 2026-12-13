@@ -338,7 +338,8 @@ namespace SkyForge.Vehicles
             PartConfig config = link.Joint.Config;
             if (isMotor)
             {
-                actuator.InitMotor(joint, config.GetFloat(definition, "speed"), config.GetFloat(definition, "strength"));
+                actuator.InitMotor(joint, config.GetFloat(definition, "speed"), config.GetFloat(definition, "strength"),
+                    config.GetBool(definition, "zero"));
             }
             else
             {

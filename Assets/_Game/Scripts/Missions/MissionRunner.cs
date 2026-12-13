@@ -182,7 +182,28 @@ namespace SkyForge.Missions
         private void Fail(string reason)
         {
             FailReason = reason;
+            StopVehicles();
             SetState(State.Failed);
+        }
+
+        /// <summary>
+        /// After a fail you can't drive on: the controls are cut and every body is frozen where it is.
+        /// Retry builds a fresh car at the start; Back to build removes it.
+        /// </summary>
+        private void StopVehicles()
+        {
+            foreach (Machine machine in modes.Spawner.Machines)
+            {
+                if (machine == null) continue;
+                machine.InputMode = Machine.InputSource.None;
+                foreach (VehicleController body in machine.Bodies)
+                {
+                    if (body == null || body.Body == null) continue;
+                    body.Body.linearVelocity = Vector3.zero;
+                    body.Body.angularVelocity = Vector3.zero;
+                    body.Body.isKinematic = true;
+                }
+            }
         }
 
         /// <summary>Going back to Build some other way (Enter, the Build button) ends the mission too.</summary>

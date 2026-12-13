@@ -38,6 +38,14 @@ MonoBehaviour:
     step: 50
     isToggle: 0
     unit: ' Nm'
+  - key: zero
+    label: "Return to 0\xB0 when let go"
+    defaultValue: 0
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
   keys:
   - action: forward
     label: Spin +
