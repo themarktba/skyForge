@@ -209,17 +209,50 @@ namespace SkyForge.EditorTools
                 new PartKeyDefinition[0]);
             rope.SetBuoyancy(0f);
 
+            // ---- Disconnector, piston, spring: joint parts whose top face lets go / slides ----
+            PartDefinition disconnector = EnsureDefinition("P_Disconnector", "disconnector", "Disconnector", PartCategory.Movement,
+                CreateDisconnectorPrefab(partMaterial, metal), 4f, powered: true, function: PartFunction.Disconnector);
+            disconnector.SetControls(
+                new PartSettingDefinition[0],
+                new[] { new PartKeyDefinition("release", "Let go", "<Keyboard>/x") });
+
+            PartDefinition piston = EnsureDefinition("P_Piston", "piston", "Piston", PartCategory.Movement,
+                CreatePistonPrefab(partMaterial, metal), 10f, powered: true, function: PartFunction.Piston);
+            piston.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("length", "Length", 2f, 0.5f, 5f, 0.5f, " m"),
+                    new PartSettingDefinition("speed", "Speed", 1f, 0.25f, 5f, 0.25f, " m/s"),
+                    new PartSettingDefinition("strength", "Strength", 1f, 0.25f, 4f, 0.25f, "x"),
+                    PartSettingDefinition.Toggle("hold", "Hold the key to keep it out", false),
+                },
+                new[] { new PartKeyDefinition("extend", "Out / in", "<Keyboard>/f") });
+
+            PartDefinition spring = EnsureDefinition("P_Spring", "spring", "Spring", PartCategory.Movement,
+                CreateSpringPrefab(partMaterial, metal), 4f, function: PartFunction.Spring);
+            spring.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("stiffness", "Stiffness", 1f, 0.25f, 4f, 0.25f, "x"),
+                    new PartSettingDefinition("damping", "Damping", 1f, 0f, 3f, 0.25f, "x"),
+                    new PartSettingDefinition("travel", "Travel", 0.3f, 0.1f, 1f, 0.05f, " m"),
+                },
+                new PartKeyDefinition[0]);
+
+            disconnector.SetBuoyancy(6f);
+            piston.SetBuoyancy(6f);
+            spring.SetBuoyancy(6f);
             heavy.SetBuoyancy(8f);   // as much as a block: it sinks
             helium.SetBuoyancy(10f);
             gyro.SetBuoyancy(6f);
 
             foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
-                         heavy, helium, gyro, rope })
+                         heavy, helium, gyro, rope, disconnector, piston, spring })
                 EditorUtility.SetDirty(d);
 
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
             catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
-                heavy, helium, gyro, rope });
+                heavy, helium, gyro, rope, disconnector, piston, spring });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -753,6 +786,77 @@ namespace SkyForge.EditorTools
             capsule.height = 2f;
             capsule.radius = 1.5f;  // x the 0.12 thickness = about 0.18 m: easy to click
             return SavePrefab(root, $"{PrefabFolder}/Rope.prefab");
+        }
+
+        /// <summary>
+        /// Disconnector: a painted base with four metal clamps, holding a top plate (the "Moving" child,
+        /// which goes with the part on top and stays with it when it lets go).
+        /// </summary>
+        private static GameObject CreateDisconnectorPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Disconnector");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Base", partMaterial, new Vector3(0f, -0.2f, 0f), new Vector3(1f, 0.6f, 1f));
+            foreach (float x in new[] { -0.38f, 0.38f })
+            {
+                foreach (float z in new[] { -0.38f, 0.38f })
+                {
+                    AddVisualCube(root.transform, "Clamp", metal, new Vector3(x, 0.22f, z), new Vector3(0.2f, 0.24f, 0.2f))
+                        .AddComponent<UnpaintedRenderer>();
+                }
+            }
+            var moving = new GameObject("Moving").transform;
+            moving.SetParent(root.transform, false);
+            moving.localPosition = new Vector3(0f, 0.44f, 0f); // its origin is the plate, so it shows how far it moved
+            AddVisualCube(moving, "Plate", partMaterial, Vector3.zero, new Vector3(0.96f, 0.12f, 0.96f));
+            return SavePrefab(root, $"{PrefabFolder}/Disconnector.prefab");
+        }
+
+        /// <summary>
+        /// Piston: a painted housing, a metal rod ("Rod": its bottom at its origin, stretched by Piston as it
+        /// slides) and a top plate ("Moving", which goes with the part on top).
+        /// </summary>
+        private static GameObject CreatePistonPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Piston");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Housing", partMaterial, new Vector3(0f, -0.25f, 0f), new Vector3(1f, 0.5f, 1f));
+            var rod = new GameObject("Rod").transform;
+            rod.SetParent(root.transform, false);
+            rod.localPosition = new Vector3(0f, 0.05f, 0f);
+            AddVisualCylinder(rod, "Shaft", metal, new Vector3(0f, 0.195f, 0f), Quaternion.identity,
+                new Vector3(0.3f, 0.195f, 0.3f), unpainted: true);
+            var moving = new GameObject("Moving").transform;
+            moving.SetParent(root.transform, false);
+            moving.localPosition = new Vector3(0f, 0.44f, 0f); // its origin is the plate, so it shows how far it moved
+            AddVisualCube(moving, "Plate", partMaterial, Vector3.zero, new Vector3(0.96f, 0.12f, 0.96f));
+            return SavePrefab(root, $"{PrefabFolder}/Piston.prefab");
+        }
+
+        /// <summary>
+        /// Spring: a painted base, a metal coil ("Coil": its bottom at its origin, squashed / stretched by
+        /// SuspensionSpring) and a top plate ("Moving", which goes with the part on top).
+        /// </summary>
+        private static GameObject CreateSpringPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("Spring");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCube(root.transform, "Base", partMaterial, new Vector3(0f, -0.3f, 0f), new Vector3(1f, 0.4f, 1f));
+            var coil = new GameObject("Coil").transform;
+            coil.SetParent(root.transform, false);
+            coil.localPosition = new Vector3(0f, -0.1f, 0f);
+            AddVisualCylinder(coil, "Core", metal, new Vector3(0f, 0.27f, 0f), Quaternion.identity,
+                new Vector3(0.14f, 0.27f, 0.14f), unpainted: true);
+            for (int i = 0; i < 6; i++)
+            {
+                AddVisualCylinder(coil, "Ring", metal, new Vector3(0f, 0.05f + i * 0.08f, 0f), Quaternion.identity,
+                    new Vector3(0.7f, 0.022f, 0.7f), unpainted: true);
+            }
+            var moving = new GameObject("Moving").transform;
+            moving.SetParent(root.transform, false);
+            moving.localPosition = new Vector3(0f, 0.44f, 0f); // its origin is the plate, so it shows how far it moved
+            AddVisualCube(moving, "Plate", partMaterial, Vector3.zero, new Vector3(0.96f, 0.12f, 0.96f));
+            return SavePrefab(root, $"{PrefabFolder}/Spring.prefab");
         }
 
         /// <summary>Heavy block: a painted block wrapped in thick metal bands, so it looks solid and heavy.</summary>

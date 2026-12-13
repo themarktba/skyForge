@@ -20,5 +20,8 @@ namespace SkyForge.Parts
         Helium = 10,   // a balloon: pulls up with its "lift" (kg), fading out above its "height"
         Gyro = 11,     // turns its body back to a set tilt (nose up / down, roll), and can be switched on / off
         Rope = 12,     // ties two parts together; fills no grid cells (see RopeData)
+        Disconnector = 13, // holds the part on its top face (+Y) until its key is pressed, then lets go
+        Piston = 14,       // the part on its top face slides out along its local Y (up to "length") and back
+        Spring = 15,       // the part on its top face can squash in / stretch out along its local Y and is pushed back
     }
 }

@@ -8,7 +8,7 @@ using UnityEngine;
 // hide Unity's Physics class (Physics.Raycast...) everywhere else inside SkyForge.
 namespace SkyForge.VehiclePhysics
 {
-    /// <summary>A hinge or motor that connects two welded groups.</summary>
+    /// <summary>A joint part (hinge, motor, disconnector, piston, spring) that connects two welded groups.</summary>
     public readonly struct JointLink
     {
         public readonly PlacedPart Joint;
@@ -39,8 +39,9 @@ namespace SkyForge.VehiclePhysics
     /// (edges or corners touching is not enough). Each group becomes one rigid body in Drive mode,
     /// so a part floating on its own simply falls off.
     ///
-    /// Hinges and motors are the exception: they do NOT weld through their top face. Whatever sits
-    /// on top becomes a separate group, joined to the hinge's group by a <see cref="JointLink"/>.
+    /// Joint parts are the exception (hinges, motors, disconnectors, pistons, springs): they do NOT weld
+    /// through their top face. Whatever sits on top becomes a separate group, joined to the joint part's
+    /// group by a <see cref="JointLink"/>.
     /// (If the two sides are also welded some other way, the joint is locked and does nothing.)
     ///
     /// Pure data, no GameObjects, so it is easy to unit test.
@@ -62,7 +63,18 @@ namespace SkyForge.VehiclePhysics
         /// <summary>True for parts whose top face is a moving joint.</summary>
         public static bool IsJoint(PartDefinition definition)
         {
-            return definition != null && (definition.Function == PartFunction.Hinge || definition.Function == PartFunction.Motor);
+            if (definition == null) return false;
+            switch (definition.Function)
+            {
+                case PartFunction.Hinge:
+                case PartFunction.Motor:
+                case PartFunction.Disconnector:
+                case PartFunction.Piston:
+                case PartFunction.Spring:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>The grid direction a part's top face (+Y) points to after rotation.</summary>
@@ -118,7 +130,7 @@ namespace SkyForge.VehiclePhysics
                 groups.Add(group);
             }
 
-            // Joints: link each hinge/motor's group to whatever group sits on its top face.
+            // Joints: link each joint part's group to whatever group sits on its top face.
             foreach (PlacedPart part in model.Parts.OrderBy(p => p.Id))
             {
                 model.Catalog.TryGet(part.PartId, out PartDefinition definition);

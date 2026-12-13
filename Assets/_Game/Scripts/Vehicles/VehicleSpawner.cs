@@ -73,11 +73,33 @@ namespace SkyForge.Vehicles
 
             // Joints between bodies.
             var actuatorParts = new List<(JointActuator actuator, PlacedPart part, PartDefinition definition)>();
+            var disconnectors = new List<(Disconnector disconnector, PlacedPart part, PartDefinition definition)>();
+            var pistons = new List<(Piston piston, PlacedPart part, PartDefinition definition)>();
+            var springs = new List<(ConfigurableJoint joint, Transform plate, PlacedPart part, PartDefinition definition)>();
             foreach (JointLink link in weld.Joints)
             {
                 catalog.TryGet(link.Joint.PartId, out PartDefinition definition);
-                JointActuator actuator = CreateJoint(link, definition, partObjects[link.Joint.Id], bodies[link.BaseGroup], bodies[link.AttachedGroup]);
-                actuatorParts.Add((actuator, link.Joint, definition));
+                GameObject jointObject = partObjects[link.Joint.Id];
+                Body baseBody = bodies[link.BaseGroup], attachedBody = bodies[link.AttachedGroup];
+                switch (definition.Function)
+                {
+                    case PartFunction.Disconnector:
+                        disconnectors.Add((CreateDisconnector(jointObject, baseBody, attachedBody), link.Joint, definition));
+                        break;
+                    case PartFunction.Piston:
+                        pistons.Add((CreatePiston(link.Joint, definition, jointObject, baseBody, attachedBody), link.Joint, definition));
+                        break;
+                    case PartFunction.Spring:
+                        // Its stiffness depends on the machine's weight, so it is finished below, per machine.
+                        Transform plate = jointObject.transform.Find("Moving");
+                        float travel = SpringTravel(link.Joint, definition);
+                        springs.Add((CreateSlide(jointObject, baseBody, attachedBody, -travel, travel), plate, link.Joint, definition));
+                        break;
+                    default:
+                        JointActuator actuator = CreateJoint(link, definition, jointObject, baseBody, attachedBody);
+                        actuatorParts.Add((actuator, link.Joint, definition));
+                        break;
+                }
             }
 
             // Bodies connected through joints belong to the same machine (union-find on group indices).
@@ -154,6 +176,28 @@ namespace SkyForge.Vehicles
                     string minus = definition.Function == PartFunction.Motor ? "reverse" : "minus";
                     machine.AddActuator(actuator, part.Config.GetBinding(definition, plus), part.Config.GetBinding(definition, minus),
                         definition.DisplayName);
+                }
+                foreach (var (disconnector, part, definition) in disconnectors)
+                {
+                    if (!members.Contains(weld.GroupOf[part.Id])) continue;
+                    machine.AddDisconnector(disconnector, part.Config.GetBinding(definition, "release"), definition.DisplayName);
+                }
+                foreach (var (piston, part, definition) in pistons)
+                {
+                    if (!members.Contains(weld.GroupOf[part.Id])) continue;
+                    machine.AddPiston(piston, part.Config.GetBinding(definition, "extend"), definition.DisplayName);
+                }
+
+                // Springs share the machine's weight between them (see SuspensionSpring).
+                float machineMass = 0f;
+                foreach (int group in members) machineMass += bodies[group].Rigidbody.mass;
+                int springCount = springs.FindAll(s => members.Contains(weld.GroupOf[s.part.Id])).Count;
+                foreach (var (joint, plate, part, definition) in springs)
+                {
+                    if (!members.Contains(weld.GroupOf[part.Id])) continue;
+                    partObjects[part.Id].AddComponent<SuspensionSpring>().Init(joint, machineMass / springCount,
+                        SpringTravel(part, definition), part.Config.GetFloat(definition, "stiffness"),
+                        part.Config.GetFloat(definition, "damping"), plate);
                 }
             }
 
@@ -303,6 +347,52 @@ namespace SkyForge.Vehicles
                 actuator.FollowSteering = config.GetBool(definition, "steer");
             }
             return actuator;
+        }
+
+        private static float SpringTravel(PlacedPart part, PartDefinition definition) => part.Config.GetFloat(definition, "travel");
+
+        /// <summary>
+        /// The joint part's "Moving" child (its top plate) belongs to the attached side, so it moves with it.
+        /// Returns it (or null).
+        /// </summary>
+        private static Transform MovePlate(GameObject jointObject, Body attachedBody)
+        {
+            Transform moving = jointObject.transform.Find("Moving");
+            if (moving != null) moving.SetParent(attachedBody.Root.transform, true);
+            return moving;
+        }
+
+        /// <summary>A slide joint for a piston / spring (see SlideJoint). Its plate goes to the attached side.</summary>
+        private static ConfigurableJoint CreateSlide(GameObject jointObject, Body baseBody, Body attachedBody, float min, float max)
+        {
+            MovePlate(jointObject, attachedBody);
+            return SlideJoint.Create(jointObject.transform, attachedBody.Rigidbody, baseBody.Rigidbody, min, max);
+        }
+
+        /// <summary>Disconnector: a fixed joint holds the top part on until its key is pressed.</summary>
+        private static Disconnector CreateDisconnector(GameObject jointObject, Body baseBody, Body attachedBody)
+        {
+            MovePlate(jointObject, attachedBody);
+            var joint = attachedBody.Root.AddComponent<FixedJoint>();
+            joint.connectedBody = baseBody.Rigidbody;
+            joint.enableCollision = false; // the two sides touch; they mustn't push each other apart while held
+            var disconnector = jointObject.AddComponent<Disconnector>();
+            disconnector.Init(joint);
+            return disconnector;
+        }
+
+        /// <summary>Piston: slides its top part out up to its length, at its speed.</summary>
+        private static Piston CreatePiston(PlacedPart part, PartDefinition definition, GameObject jointObject, Body baseBody, Body attachedBody)
+        {
+            PartConfig config = part.Config;
+            float length = config.GetFloat(definition, "length");
+            Transform plate = jointObject.transform.Find("Moving");
+            ConfigurableJoint joint = CreateSlide(jointObject, baseBody, attachedBody, 0f, length);
+            float a = attachedBody.Rigidbody.mass, b = baseBody.Rigidbody.mass;
+            var piston = jointObject.AddComponent<Piston>();
+            piston.Init(joint, length, config.GetFloat(definition, "speed"), config.GetFloat(definition, "strength"),
+                config.GetBool(definition, "hold"), Mathf.Max(a, b), a * b / (a + b), plate);
+            return piston;
         }
 
         /// <summary>

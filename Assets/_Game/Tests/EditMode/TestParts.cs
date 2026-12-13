@@ -14,6 +14,9 @@ namespace SkyForge.Tests
         public const string Wing = "wing";   // lifts; has a "lift" setting
         public const string Helium = "helium"; // a balloon; its "lift" setting is in kg
         public const string Rope = "rope";     // ties two parts together (see RopeData)
+        public const string Disconnector = "disconnector"; // a joint that lets go of its top face
+        public const string Piston = "piston";             // a joint whose top face slides out
+        public const string Spring = "spring";             // a joint whose top face is sprung
 
         public static PartCatalog CreateCatalog()
         {
@@ -42,8 +45,15 @@ namespace SkyForge.Tests
             rope.Configure(Rope, "Rope", PartCategory.Structure, null, 1f, Vector3Int.one, false, PartFunction.Rope);
             rope.SetControls(new[] { new PartSettingDefinition("length", "Length", 5f, 0.5f, 60f, 0.5f) }, new PartKeyDefinition[0]);
 
+            var disconnector = ScriptableObject.CreateInstance<PartDefinition>();
+            disconnector.Configure(Disconnector, "Disconnector", PartCategory.Movement, null, 4f, Vector3Int.one, true, PartFunction.Disconnector);
+            var piston = ScriptableObject.CreateInstance<PartDefinition>();
+            piston.Configure(Piston, "Piston", PartCategory.Movement, null, 10f, Vector3Int.one, true, PartFunction.Piston);
+            var spring = ScriptableObject.CreateInstance<PartDefinition>();
+            spring.Configure(Spring, "Spring", PartCategory.Movement, null, 4f, Vector3Int.one, false, PartFunction.Spring);
+
             var catalog = ScriptableObject.CreateInstance<PartCatalog>();
-            catalog.SetParts(new[] { block, longPart, hinge, seat, wing, helium, rope });
+            catalog.SetParts(new[] { block, longPart, hinge, seat, wing, helium, rope, disconnector, piston, spring });
             return catalog;
         }
 

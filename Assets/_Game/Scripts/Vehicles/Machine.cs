@@ -34,6 +34,8 @@ namespace SkyForge.Vehicles
         private readonly List<(Flap flap, int firstKey, int secondKey)> flaps = new List<(Flap, int, int)>();
         // Gyroscopes switch on / off each time their key goes down (wasDown remembers last frame).
         private readonly List<(GyroStabilizer gyro, int key, bool wasDown)> gyros = new List<(GyroStabilizer, int, bool)>();
+        private readonly List<(Disconnector disconnector, int key)> disconnectors = new List<(Disconnector, int)>();
+        private readonly List<(Piston piston, int key)> pistons = new List<(Piston, int)>();
         private readonly List<InputAction> keySlots = new List<InputAction>();
         private readonly List<string> keyBindings = new List<string>(); // the binding of each slot
         private readonly List<(string binding, string label)> touchButtons = new List<(string, string)>();
@@ -161,6 +163,18 @@ namespace SkyForge.Vehicles
         {
             gyros.Add((gyro, CreateKey(toggleBinding, label + " on/off"), false));
             if (CanBeDriven && !string.IsNullOrEmpty(toggleBinding)) AddHint($"{label} on / off: {KeyName(toggleBinding)}");
+        }
+
+        public void AddDisconnector(Disconnector disconnector, string releaseBinding, string label)
+        {
+            disconnectors.Add((disconnector, CreateKey(releaseBinding, label)));
+            if (CanBeDriven && !string.IsNullOrEmpty(releaseBinding)) AddHint($"{label} let go: {KeyName(releaseBinding)}");
+        }
+
+        public void AddPiston(Piston piston, string extendBinding, string label)
+        {
+            pistons.Add((piston, CreateKey(extendBinding, label)));
+            if (CanBeDriven && !string.IsNullOrEmpty(extendBinding)) AddHint($"{label} out / in: {KeyName(extendBinding)}");
         }
 
         private void AddHint(string hint)
@@ -302,6 +316,8 @@ namespace SkyForge.Vehicles
                 if (down && !wasDown) gyro.On = !gyro.On; // each press flips it
                 gyros[i] = (gyro, key, down);
             }
+            foreach (var (disconnector, key) in disconnectors) disconnector.SetKey(input.IsKeyDown(key));
+            foreach (var (piston, key) in pistons) piston.SetKey(input.IsKeyDown(key));
         }
 
         /// <summary>

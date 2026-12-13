@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Piston
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: piston
+  displayName: Piston
+  category: 2
+  prefab: {fileID: 5410758175551420838, guid: 9549d665a7734a1488dbe44fb7f6e342, type: 3}
+  mass: 10
+  buoyancy: 6
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 1
+  function: 14
+  settings:
+  - key: length
+    label: Length
+    defaultValue: 2
+    min: 0.5
+    max: 5
+    step: 0.5
+    isToggle: 0
+    unit: ' m'
+  - key: speed
+    label: Speed
+    defaultValue: 1
+    min: 0.25
+    max: 5
+    step: 0.25
+    isToggle: 0
+    unit: ' m/s'
+  - key: strength
+    label: Strength
+    defaultValue: 1
+    min: 0.25
+    max: 4
+    step: 0.25
+    isToggle: 0
+    unit: x
+  - key: hold
+    label: Hold the key to keep it out
+    defaultValue: 0
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
+  keys:
+  - action: extend
+    label: Out / in
+    defaultBinding: <Keyboard>/f
