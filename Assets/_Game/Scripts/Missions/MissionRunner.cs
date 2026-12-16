@@ -9,9 +9,9 @@ using UnityEngine;
 namespace SkyForge.Missions
 {
     /// <summary>
-    /// Runs a mission: builds its course, puts your build at the start line and drives it, then watches
-    /// for the finish (win: coins, the first time) or a spike / a fall (fail). Retry starts it again;
-    /// Give up (or going back to Build) ends it and removes the course.
+    /// Runs a mission: builds its course, puts your build at the start and drives it, then asks the
+    /// mission's rules (<see cref="MissionLayout.Check"/>) every physics step whether you won (coins, the
+    /// first time) or failed. Retry starts it again; Give up (or going back to Build) ends it and removes the course.
     /// Solo only (in co-op, Drive and Build go through the host).
     /// </summary>
     public class MissionRunner : MonoBehaviour
@@ -27,14 +27,20 @@ namespace SkyForge.Missions
 
         private readonly List<RaycastWheel> wheels = new List<RaycastWheel>();
         private readonly List<Collider> partColliders = new List<Collider>();
-        private ObstacleCourse course;
+        private readonly VehicleSnapshot snapshot = new VehicleSnapshot();
+        private MissionCourse course;
+        private MissionRun run = new MissionRun();
         private MissionProgressStore store;
         private bool switchingModes; // true while we start / stop driving ourselves
 
         public State Current { get; private set; } = State.Idle;
         public MissionDefinition Mission { get; private set; }
         /// <summary>Seconds since the start.</summary>
-        public float Time { get; private set; }
+        public float Time => run.Time;
+        /// <summary>Progress for the mission bar, e.g. "Ring 3 of 8" ("" = nothing to show).</summary>
+        public string Status => Mission != null ? Mission.Course.Status(run) : "";
+        /// <summary>Seconds left, or -1 if the mission has no time limit.</summary>
+        public float TimeLeft => Mission != null && Mission.Course.TimeLimit > 0f ? Mathf.Max(0f, Mission.Course.TimeLimit - run.Time) : -1f;
         /// <summary>Why it failed, for the result window.</summary>
         public string FailReason { get; private set; } = "";
         /// <summary>Coins paid for the last win (0 if the mission was already done).</summary>
@@ -72,14 +78,14 @@ namespace SkyForge.Missions
 
             ClearCourse();
             Mission = mission;
-            ObstacleCourseLayout layout = mission.Course;
-            course = ObstacleCourse.Create(transform, layout, new ObstacleCourse.Look
+            MissionLayout layout = mission.Course;
+            course = layout.Build(transform, new CourseLook
             {
                 Road = roadMaterial, Wall = wallMaterial, Spike = spikeMaterial, Finish = finishMaterial,
             });
 
-            // Move the build so its seat lands on the start mark (its ground level = the road).
-            Vector3 start = layout.ToWorld(layout.Start);
+            // Move the build so its seat lands on the start mark (its ground level = the start's height).
+            Vector3 start = layout.StartWorld;
             Vector3 offset = new Vector3(start.x - seatPosition.x, start.y, start.z - seatPosition.z);
             switchingModes = true;
             bool started = modes.EnterDriveAt(offset);
@@ -91,7 +97,7 @@ namespace SkyForge.Missions
             }
 
             CollectVehicleParts();
-            Time = 0f;
+            run = new MissionRun();
             FailReason = "";
             LastReward = 0;
             SetState(State.Running);
@@ -125,7 +131,8 @@ namespace SkyForge.Missions
         private void FixedUpdate()
         {
             if (Current != State.Running) return;
-            Time += UnityEngine.Time.fixedDeltaTime;
+            float dt = UnityEngine.Time.fixedDeltaTime;
+            run.Time += dt;
 
             Machine driven = modes.Driven;
             if (driven == null || driven.Seat == null)
@@ -133,50 +140,48 @@ namespace SkyForge.Missions
                 Fail("You left the driver's seat.");
                 return;
             }
-            ObstacleCourseLayout layout = course.Layout;
-            Vector3 seat = layout.ToCourse(driven.Seat.position);
+            TakeSnapshot(driven.Seat.position);
+            Verdict verdict = Mission.Course.Check(run, snapshot, dt);
+            if (course != null) course.ShowProgress(run);
 
-            if (TouchesSpike(layout))
+            if (verdict.Result == Verdict.Outcome.Failed)
             {
-                Fail("Ouch! You touched a spike.");
+                Fail(verdict.Reason);
             }
-            else if (ObstacleCourseLayout.HasFallen(seat))
+            else if (verdict.Result == Verdict.Outcome.Won)
             {
-                Fail("You fell off the course.");
-            }
-            else if (layout.IsPastFinish(seat))
-            {
-                LastReward = Progress.RecordWin(Mission, Time);
+                LastReward = Progress.RecordWin(Mission, run.Time);
                 store.Save(Progress);
                 SetState(State.Won);
             }
         }
 
-        /// <summary>Any wheel or part of the vehicle touching any spike?</summary>
-        private bool TouchesSpike(ObstacleCourseLayout layout)
+        /// <summary>
+        /// Where the vehicle is this step: the seat, every wheel and part as a ball (a part counts as a ball
+        /// half its smallest side, so a long plank doesn't become a huge ball), and its lowest point.
+        /// </summary>
+        private void TakeSnapshot(Vector3 seat)
         {
+            snapshot.Seat = seat;
+            snapshot.Balls.Clear();
+            snapshot.Boxes.Clear();
+            snapshot.Lowest = float.MaxValue;
             foreach (RaycastWheel wheel in wheels)
             {
                 if (wheel == null) continue;
-                Vector3 point = layout.ToCourse(wheel.transform.position);
-                foreach (Vector3 spike in layout.Spikes)
-                {
-                    if (ObstacleCourseLayout.TouchesSpike(point, RaycastWheel.Radius, spike)) return true;
-                }
+                Vector3 centre = wheel.transform.position;
+                snapshot.Balls.Add((centre, RaycastWheel.Radius));
+                snapshot.Lowest = Mathf.Min(snapshot.Lowest, centre.y - RaycastWheel.Radius);
             }
             foreach (Collider part in partColliders)
             {
                 if (part == null) continue;
-                // A part counts as a ball around its collider (half its biggest side).
                 Bounds bounds = part.bounds;
                 float radius = Mathf.Min(bounds.extents.x, bounds.extents.y, bounds.extents.z);
-                Vector3 point = layout.ToCourse(bounds.center);
-                foreach (Vector3 spike in layout.Spikes)
-                {
-                    if (ObstacleCourseLayout.TouchesSpike(point, radius, spike)) return true;
-                }
+                snapshot.Balls.Add((bounds.center, radius));
+                snapshot.Boxes.Add(bounds);
+                snapshot.Lowest = Mathf.Min(snapshot.Lowest, bounds.min.y);
             }
-            return false;
         }
 
         private void Fail(string reason)

@@ -11,7 +11,7 @@ namespace SkyForge.Missions
     /// (y = 0 is the road). The course runs towards +Z, the way a seat faces when it is built unturned.
     /// <see cref="ObstacleCourse"/> builds it in the world at <see cref="Origin"/>.
     /// </summary>
-    public sealed class ObstacleCourseLayout
+    public sealed class ObstacleCourseLayout : MissionLayout
     {
         /// <summary>A straight piece of road: from <see cref="StartZ"/> to <see cref="EndZ"/>, full width.</summary>
         public readonly struct Deck
@@ -66,6 +66,27 @@ namespace SkyForge.Missions
             // Row 3: spikes at both sides, way through in the middle.
             foreach (float x in new[] { -3.5f, -2.6f, 2.6f, 3.5f }) layout.Spikes.Add(new Vector3(x, 0f, 39f));
             return layout;
+        }
+
+        public override Vector3 StartWorld => ToWorld(Start);
+
+        public override MissionCourse Build(Transform parent, CourseLook look) => ObstacleCourse.Create(parent, this, look);
+
+        /// <summary>The rules: touch a spike or fall = fail; past the finish line = win.</summary>
+        public override Verdict Check(MissionRun run, VehicleSnapshot vehicle, float dt)
+        {
+            foreach (var (centre, radius) in vehicle.Balls)
+            {
+                Vector3 point = ToCourse(centre);
+                foreach (Vector3 spike in Spikes)
+                {
+                    if (TouchesSpike(point, radius, spike)) return Verdict.Failed("Ouch! You touched a spike.");
+                }
+            }
+            Vector3 seat = ToCourse(vehicle.Seat);
+            if (HasFallen(seat)) return Verdict.Failed("You fell off the course.");
+            if (IsPastFinish(seat)) return Verdict.Won;
+            return Verdict.Going;
         }
 
         public Vector3 ToWorld(Vector3 coursePoint) => Origin + Vector3.up * DeckHeight + coursePoint;

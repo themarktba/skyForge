@@ -139,8 +139,12 @@ namespace SkyForge.Vehicles
                                 machine.AddThruster(thruster, part.Config.GetBinding(definition, "thrust"), definition.DisplayName);
                                 break;
                             case PartFunction.Propeller:
+                            case PartFunction.WaterPropeller:
                                 var propeller = go.GetComponent<Propeller>();
-                                propeller.Init(rb, part.Config.GetFloat(definition, "power"));
+                                if (definition.Function == PartFunction.WaterPropeller)
+                                    propeller.InitWater(rb, part.Config.GetFloat(definition, "power"), part.Config.GetFloat(definition, "steer"));
+                                else
+                                    propeller.Init(rb, part.Config.GetFloat(definition, "power"));
                                 machine.AddPropeller(propeller, part.Config.GetBinding(definition, "forward"),
                                     part.Config.GetBinding(definition, "reverse"), definition.DisplayName);
                                 break;
@@ -267,6 +271,7 @@ namespace SkyForge.Vehicles
                         go.AddComponent<Thruster>();
                         break;
                     case PartFunction.Propeller:
+                    case PartFunction.WaterPropeller:
                         go.AddComponent<Propeller>();
                         break;
                     case PartFunction.Wing:

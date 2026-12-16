@@ -303,6 +303,7 @@ namespace SkyForge.Vehicles
             foreach (var (propeller, forwardKey, reverseKey) in propellers)
             {
                 propeller.Input = (input.IsKeyDown(forwardKey) ? 1f : 0f) - (input.IsKeyDown(reverseKey) ? 1f : 0f);
+                propeller.Steer = steer; // water propellers swing their push with A / D
             }
             foreach (var (flap, firstKey, secondKey) in flaps)
             {

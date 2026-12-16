@@ -162,6 +162,21 @@ namespace SkyForge.EditorTools
 
             PartDefinition floatBlock = EnsureDefinition("P_Float", "float", "Float", PartCategory.Water, floatPrefab, 4f);
 
+            // Water propeller: only pushes under water, much harder than the air one; A / D steer it.
+            PartDefinition waterPropeller = EnsureDefinition("P_WaterPropeller", "waterprop", "Water Propeller", PartCategory.Water,
+                CreateWaterPropellerPrefab(partMaterial, metal), 8f, powered: true, function: PartFunction.WaterPropeller);
+            waterPropeller.SetControls(
+                new[]
+                {
+                    new PartSettingDefinition("power", "Power", 3000f, 500f, 10000f, 250f, " N"),
+                    new PartSettingDefinition("steer", "Steer with A / D", 30f, 0f, 60f, 5f, "°") { zeroText = "Off" },
+                },
+                new[]
+                {
+                    new PartKeyDefinition("forward", "Forward", "<Keyboard>/w"),
+                    new PartKeyDefinition("reverse", "Reverse", "<Keyboard>/s"),
+                });
+
             // Buoyancy = kg each part holds up when fully under water (more than its mass = it floats).
             block.SetBuoyancy(8f);
             wedge.SetBuoyancy(4f);
@@ -174,6 +189,7 @@ namespace SkyForge.EditorTools
             flap.SetBuoyancy(4f);
             propeller.SetBuoyancy(4f);
             floatBlock.SetBuoyancy(60f);
+            waterPropeller.SetBuoyancy(4f);
             // ---- New blocks: heavy, helium, gyroscope ----
             PartDefinition heavy = EnsureDefinition("P_Heavy", "heavy", "Heavy Block", PartCategory.Structure,
                 CreateHeavyPrefab(partMaterial, metal), 50f, function: PartFunction.Heavy);
@@ -249,12 +265,12 @@ namespace SkyForge.EditorTools
             gyro.SetBuoyancy(6f);
 
             foreach (PartDefinition d in new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
-                         heavy, helium, gyro, rope, disconnector, piston, spring })
+                         waterPropeller, heavy, helium, gyro, rope, disconnector, piston, spring })
                 EditorUtility.SetDirty(d);
 
             PartCatalog catalog = LoadOrCreate<PartCatalog>(CatalogPath);
             catalog.SetParts(new[] { block, wedge, seat, wheel, thruster, hinge, motor, wing, flap, propeller, floatBlock,
-                heavy, helium, gyro, rope, disconnector, piston, spring });
+                waterPropeller, heavy, helium, gyro, rope, disconnector, piston, spring });
             EditorUtility.SetDirty(catalog);
 
             AssetDatabase.SaveAssets();
@@ -722,6 +738,40 @@ namespace SkyForge.EditorTools
             surface.localPosition = new Vector3(0f, 0f, -0.02f);
             AddVisualCube(surface, "Plate", partMaterial, new Vector3(0f, 0f, -0.24f), new Vector3(0.98f, 0.1f, 0.46f));
             return SavePrefab(root, $"{PrefabFolder}/Flap.prefab");
+        }
+
+        /// <summary>
+        /// Water propeller: a painted motor pod with a metal ring (duct) at the back end, three short
+        /// blades inside it, and a little fin underneath. The "Blades" child spins around Z while it pushes.
+        /// </summary>
+        private static GameObject CreateWaterPropellerPrefab(Material partMaterial, Material metal)
+        {
+            var root = new GameObject("WaterPropeller");
+            root.AddComponent<BoxCollider>().size = Vector3.one;
+            AddVisualCylinder(root.transform, "Pod", partMaterial, new Vector3(0f, 0f, 0.05f), Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(0.45f, 0.4f, 0.45f), unpainted: false);
+            AddVisualCube(root.transform, "Fin", partMaterial, new Vector3(0f, -0.32f, 0.05f), new Vector3(0.06f, 0.3f, 0.6f));
+
+            // The duct: four metal sides around the blades at the back (-Z, the push comes out there).
+            const float ductZ = -0.32f;
+            AddVisualCube(root.transform, "DuctTop", metal, new Vector3(0f, 0.42f, ductZ), new Vector3(0.9f, 0.06f, 0.3f));
+            AddVisualCube(root.transform, "DuctBottom", metal, new Vector3(0f, -0.42f, ductZ), new Vector3(0.9f, 0.06f, 0.3f));
+            AddVisualCube(root.transform, "DuctLeft", metal, new Vector3(-0.42f, 0f, ductZ), new Vector3(0.06f, 0.9f, 0.3f));
+            AddVisualCube(root.transform, "DuctRight", metal, new Vector3(0.42f, 0f, ductZ), new Vector3(0.06f, 0.9f, 0.3f));
+
+            var blades = new GameObject("Blades").transform;
+            blades.SetParent(root.transform, false);
+            blades.localPosition = new Vector3(0f, 0f, ductZ);
+            for (int i = 0; i < 3; i++)
+            {
+                AddVisualCube(blades, "Blade", metal, Vector3.zero, new Vector3(0.7f, 0.16f, 0.04f))
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, i * 60f) * Quaternion.Euler(15f, 0f, 0f);
+            }
+            foreach (Renderer r in blades.GetComponentsInChildren<Renderer>())
+                if (r.GetComponent<UnpaintedRenderer>() == null) r.gameObject.AddComponent<UnpaintedRenderer>();
+            foreach (Transform t in root.transform)
+                if (t.name.StartsWith("Duct") && t.GetComponent<UnpaintedRenderer>() == null) t.gameObject.AddComponent<UnpaintedRenderer>();
+            return SavePrefab(root, $"{PrefabFolder}/WaterPropeller.prefab");
         }
 
         /// <summary>

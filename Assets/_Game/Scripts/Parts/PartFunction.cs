@@ -23,5 +23,6 @@ namespace SkyForge.Parts
         Disconnector = 13, // holds the part on its top face (+Y) until its key is pressed, then lets go
         Piston = 14,       // the part on its top face slides out along its local Y (up to "length") and back
         Spring = 15,       // the part on its top face can squash in / stretch out along its local Y and is pushed back
+        WaterPropeller = 16, // like a propeller, but only pushes under water (much harder); A / D angle its push to steer
     }
 }

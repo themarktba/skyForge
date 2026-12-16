@@ -7,22 +7,14 @@ namespace SkyForge.Missions
     /// the raised road (so the gap has a drop), low side walls, the ramp, the spikes, and the start and
     /// finish lines with an arch. Removed again when the mission ends.
     /// </summary>
-    public class ObstacleCourse : MonoBehaviour
+    public class ObstacleCourse : MissionCourse
     {
         private const float WallHeight = 0.6f;
         private const float WallThickness = 0.4f;
 
-        /// <summary>The materials to use (any of them may be null: a plain colour is made instead).</summary>
-        public struct Look
-        {
-            public Material Road, Wall, Spike, Finish;
-        }
-
         private static Mesh spikeMesh;
 
-        public ObstacleCourseLayout Layout { get; private set; }
-
-        public static ObstacleCourse Create(Transform parent, ObstacleCourseLayout layout, Look look)
+        public static ObstacleCourse Create(Transform parent, ObstacleCourseLayout layout, CourseLook look)
         {
             var root = new GameObject("Obstacle Course");
             root.transform.SetParent(parent, false);
@@ -31,13 +23,13 @@ namespace SkyForge.Missions
             return course;
         }
 
-        private void Build(ObstacleCourseLayout layout, Look look)
+        private void Build(ObstacleCourseLayout layout, CourseLook look)
         {
             Layout = layout;
-            Material road = look.Road != null ? look.Road : Plain(new Color(0.55f, 0.55f, 0.58f));
-            Material wall = look.Wall != null ? look.Wall : Plain(new Color(0.85f, 0.8f, 0.7f));
-            Material spike = look.Spike != null ? look.Spike : Plain(new Color(0.8f, 0.15f, 0.12f));
-            Material finish = look.Finish != null ? look.Finish : Plain(new Color(1f, 0.8f, 0.2f));
+            Material road = OrPlain(look.Road, new Color(0.55f, 0.55f, 0.58f));
+            Material wall = OrPlain(look.Wall, new Color(0.85f, 0.8f, 0.7f));
+            Material spike = OrPlain(look.Spike, new Color(0.8f, 0.15f, 0.12f));
+            Material finish = OrPlain(look.Finish, new Color(1f, 0.8f, 0.2f));
             float halfWidth = layout.Width * 0.5f;
             float h = layout.DeckHeight;
 
@@ -103,25 +95,7 @@ namespace SkyForge.Missions
 
         private void Line(string name, Material material, ObstacleCourseLayout layout, float z)
         {
-            GameObject line = Box(name, material, layout.ToWorld(new Vector3(0f, 0.01f, z)), new Vector3(layout.Width, 0.02f, 0.6f));
-            Destroy(line.GetComponent<Collider>());
-        }
-
-        private GameObject Box(string name, Material material, Vector3 position, Vector3 size)
-        {
-            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = name;
-            box.transform.SetParent(transform, false);
-            box.transform.position = position;
-            box.transform.localScale = size;
-            box.GetComponent<MeshRenderer>().sharedMaterial = material;
-            return box;
-        }
-
-        private static Material Plain(Color color)
-        {
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
-            return material;
+            Box(name, material, layout.ToWorld(new Vector3(0f, 0.01f, z)), new Vector3(layout.Width, 0.02f, 0.6f), solid: false);
         }
 
         /// <summary>An 8-sided cone, base on y = 0, point at the spike height. Made once and shared.</summary>

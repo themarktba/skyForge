@@ -1,5 +1,6 @@
 using SkyForge.Missions;
 using UnityEngine.UIElements;
+using UnityEngine;
 
 namespace SkyForge.UI
 {
@@ -92,10 +93,20 @@ namespace SkyForge.UI
 
         public void Close() => window.AddToClassList("hidden");
 
-        /// <summary>Every frame: the running clock.</summary>
+        /// <summary>Every frame: the running clock and progress.</summary>
         public void Update()
         {
-            if (runner.Current == MissionRunner.State.Running) runTime.text = Seconds(runner.Time);
+            if (runner.Current == MissionRunner.State.Running) runTime.text = BarText();
+        }
+
+        /// <summary>The mission bar's line, e.g. "12.3 s   Ring 3 of 8   2:48 left".</summary>
+        private string BarText()
+        {
+            string text = Seconds(runner.Time);
+            if (runner.Status.Length > 0) text += "   " + runner.Status;
+            float left = runner.TimeLeft;
+            if (left >= 0f) text += $"   {Mathf.FloorToInt(left / 60f)}:{Mathf.FloorToInt(left % 60f):00} left";
+            return text;
         }
 
         /// <summary>The coins line for the top bar, e.g. "Coins 100".</summary>
@@ -148,7 +159,7 @@ namespace SkyForge.UI
             runBar.EnableInClassList("hidden", state == MissionRunner.State.Idle);
             result.EnableInClassList("hidden", state != MissionRunner.State.Won && state != MissionRunner.State.Failed);
             if (runner.Mission != null) runTitle.text = runner.Mission.Title;
-            runTime.text = Seconds(runner.Time);
+            runTime.text = BarText();
 
             if (state == MissionRunner.State.Won)
             {
