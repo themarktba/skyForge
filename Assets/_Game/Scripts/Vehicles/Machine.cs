@@ -54,6 +54,11 @@ namespace SkyForge.Vehicles
         private VehicleController seatBody;
         private InputActionMap driveMap;
         private InputAction throttleAction, steerAction, handbrakeAction, resetAction;
+        // Every car shares the one "Drive" key map (WASD, Space, R), so it is switched off only when the
+        // last car using it is gone. (Unity destroys an old car a moment after a new one is built, e.g. on
+        // Retry: switching the map off then would leave the new car without WASD.)
+        private static int driveMapUsers;
+        private bool usesDriveMap;
         private byte localResetCount;
         private int lastTouchFlips = -1;
         private byte lastResetCount;
@@ -113,6 +118,8 @@ namespace SkyForge.Vehicles
                 handbrakeAction = driveMap.FindAction("Handbrake", true);
                 resetAction = driveMap.FindAction("Reset", true);
                 driveMap.Enable();
+                usesDriveMap = true;
+                driveMapUsers++;
             }
         }
 
@@ -224,7 +231,16 @@ namespace SkyForge.Vehicles
 
         private void OnDestroy()
         {
-            driveMap?.Disable();
+            if (usesDriveMap)
+            {
+                usesDriveMap = false;
+                driveMapUsers--;
+                if (driveMapUsers <= 0)
+                {
+                    driveMapUsers = 0;
+                    driveMap.Disable();
+                }
+            }
             // Actions we created ourselves must be disposed, or they keep listening to the keyboard.
             foreach (InputAction action in keySlots)
             {

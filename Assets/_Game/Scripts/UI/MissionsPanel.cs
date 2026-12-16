@@ -21,6 +21,7 @@ namespace SkyForge.UI
         private readonly Label runTitle, runTime;
         private readonly VisualElement result;
         private readonly Label resultTitle, resultText;
+        private readonly Button resultRetry; // "Retry", or "Next level" after clearing a level
 
         public bool IsOpen => !window.ClassListContains("hidden");
 
@@ -70,7 +71,8 @@ namespace SkyForge.UI
             resultText.AddToClassList("panel-message");
             result.Add(resultText);
             var buttons = Row(result);
-            AddButton(buttons, "Retry", runner.Retry, "small-button").AddToClassList("accent");
+            resultRetry = AddButton(buttons, "Retry", runner.Retry, "small-button");
+            resultRetry.AddToClassList("accent");
             AddButton(buttons, "Back to build", runner.End, "small-button").AddToClassList("wide-button");
 
             runner.Changed += Refresh;
@@ -128,8 +130,20 @@ namespace SkyForge.UI
                 name.AddToClassList("build-name");
                 top.Add(name);
                 bool done = runner.Progress.IsCompleted(mission.Id);
-                var reward = new Label(done ? $"Done!  Best {Seconds(runner.Progress.BestTime(mission.Id))}" : $"{mission.Reward} coins");
-                reward.AddToClassList(done ? "mission-done" : "coins");
+                Label reward;
+                if (mission.HasLevels)
+                {
+                    // e.g. "Level 2 done · next: 10 m gap, 100 coins"
+                    int cleared = runner.Progress.Level(mission.Id);
+                    string next = $"next: {mission.LevelText(cleared + 1)}, {mission.RewardFor(cleared + 1)} coins";
+                    reward = new Label(cleared > 0 ? $"Level {cleared} done · {next}" : char.ToUpper(next[0]) + next.Substring(1));
+                    reward.AddToClassList("coins");
+                }
+                else
+                {
+                    reward = new Label(done ? $"Done!  Best {Seconds(runner.Progress.BestTime(mission.Id))}" : $"{mission.Reward} coins");
+                    reward.AddToClassList(done ? "mission-done" : "coins");
+                }
                 top.Add(reward);
                 MissionDefinition captured = mission;
                 AddButton(top, "Start", () => StartMission(captured), "small-button").AddToClassList("accent");
@@ -161,7 +175,18 @@ namespace SkyForge.UI
             if (runner.Mission != null) runTitle.text = runner.Mission.Title;
             runTime.text = BarText();
 
-            if (state == MissionRunner.State.Won)
+            bool nextLevel = state == MissionRunner.State.Won && runner.Mission != null && runner.Mission.HasLevels;
+            resultRetry.text = nextLevel ? "Next level" : "Retry";
+
+            if (nextLevel)
+            {
+                MissionDefinition mission = runner.Mission;
+                resultTitle.text = $"Level {runner.Level} cleared!";
+                resultTitle.RemoveFromClassList("failed");
+                string paid = runner.LastReward > 0 ? $"+{runner.LastReward} coins!   " : "";
+                resultText.text = $"{paid}Next: {mission.LevelText(runner.Level + 1)} for {mission.RewardFor(runner.Level + 1)} coins.";
+            }
+            else if (state == MissionRunner.State.Won)
             {
                 resultTitle.text = "Mission complete!";
                 resultTitle.RemoveFromClassList("failed");

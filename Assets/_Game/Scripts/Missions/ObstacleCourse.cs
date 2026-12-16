@@ -38,10 +38,11 @@ namespace SkyForge.Missions
             {
                 float length = deck.EndZ - deck.StartZ;
                 float middle = (deck.StartZ + deck.EndZ) * 0.5f;
-                Box("Road", road, layout.ToWorld(new Vector3(0f, -h * 0.5f, middle)), new Vector3(layout.Width, h, length));
+                float top = -deck.Drop; // a lower piece of road is shorter
+                Box("Road", road, layout.ToWorld(new Vector3(0f, top - (h - deck.Drop) * 0.5f, middle)), new Vector3(layout.Width, h - deck.Drop, length));
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    Box("Wall", wall, layout.ToWorld(new Vector3(side * (halfWidth + WallThickness * 0.5f), WallHeight * 0.5f - 0.1f, middle)),
+                    Box("Wall", wall, layout.ToWorld(new Vector3(side * (halfWidth + WallThickness * 0.5f), top + WallHeight * 0.5f - 0.1f, middle)),
                         new Vector3(WallThickness, WallHeight + 0.2f, length));
                 }
             }
@@ -52,7 +53,7 @@ namespace SkyForge.Missions
                 float first = layout.Decks[0].StartZ, last = layout.Decks[layout.Decks.Count - 1].EndZ;
                 foreach (float z in new[] { first, last })
                 {
-                    Box("End wall", wall, layout.ToWorld(new Vector3(0f, WallHeight * 0.5f - 0.1f, z)),
+                    Box("End wall", wall, layout.ToWorld(new Vector3(0f, -layout.DropAt(z) + WallHeight * 0.5f - 0.1f, z)),
                         new Vector3(layout.Width + WallThickness * 2f, WallHeight + 0.2f, WallThickness));
                 }
             }
@@ -86,16 +87,17 @@ namespace SkyForge.Missions
             // Start and finish lines (flat, no collider) and the finish arch.
             Line("Start line", wall, layout, layout.Start.z + 2f);
             Line("Finish line", finish, layout, layout.FinishZ);
+            float finishTop = -layout.DropAt(layout.FinishZ);
             foreach (float side in new[] { -1f, 1f })
             {
-                Box("Finish post", finish, layout.ToWorld(new Vector3(side * (halfWidth + 0.8f), 2.5f, layout.FinishZ)), new Vector3(0.5f, 5f, 0.5f));
+                Box("Finish post", finish, layout.ToWorld(new Vector3(side * (halfWidth + 0.8f), finishTop + 2.5f, layout.FinishZ)), new Vector3(0.5f, 5f, 0.5f));
             }
-            Box("Finish arch", finish, layout.ToWorld(new Vector3(0f, 5.2f, layout.FinishZ)), new Vector3(layout.Width + 2.1f, 0.6f, 0.5f));
+            Box("Finish arch", finish, layout.ToWorld(new Vector3(0f, finishTop + 5.2f, layout.FinishZ)), new Vector3(layout.Width + 2.1f, 0.6f, 0.5f));
         }
 
         private void Line(string name, Material material, ObstacleCourseLayout layout, float z)
         {
-            Box(name, material, layout.ToWorld(new Vector3(0f, 0.01f, z)), new Vector3(layout.Width, 0.02f, 0.6f), solid: false);
+            Box(name, material, layout.ToWorld(new Vector3(0f, 0.01f - layout.DropAt(z), z)), new Vector3(layout.Width, 0.02f, 0.6f), solid: false);
         }
 
         /// <summary>An 8-sided cone, base on y = 0, point at the spike height. Made once and shared.</summary>

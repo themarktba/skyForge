@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using SkyForge.Missions;
+using SkyForge.Parts;
 using UnityEngine;
 
 namespace SkyForge.Tests
@@ -117,9 +118,10 @@ namespace SkyForge.Tests
         }
 
         [Test]
-        public void Catalog_HasThreeMissions_WithDifferentIds()
+        public void Catalog_HasFourMissions_WithDifferentIds()
         {
-            Assert.AreEqual(3, MissionCatalog.All.Count);
+            Assert.AreEqual(4, MissionCatalog.All.Count);
+            Assert.IsNotNull(MissionCatalog.Find("gap-jump"));
             Assert.IsNotNull(MissionCatalog.Find("hoop-run"));
             Assert.IsNotNull(MissionCatalog.Find("buoy-slalom"));
             var ids = new HashSet<string>();
@@ -253,6 +255,95 @@ namespace SkyForge.Tests
             Assert.AreEqual("You hit a buoy.", layout.Check(new MissionRun(), At(buoy + Vector3.right * 0.8f, buoy.y), 0.02f).Reason);
             Assert.AreEqual("You left the lake.", layout.Check(new MissionRun(), At(new Vector3(0f, 0.5f, 60f), 0f), 0.02f).Reason);
             Assert.AreEqual(Verdict.Outcome.Going, layout.Check(new MissionRun(), At(layout.Start + Vector3.up * 0.5f, layout.Start.y), 0.02f).Result);
+        }
+
+        // ---------- Gap Jump (levels, banned parts) ----------
+
+        [Test]
+        public void GapJump_EachLevelIsWider_AndPaysOnce()
+        {
+            MissionDefinition jump = MissionCatalog.Find("gap-jump");
+            Assert.IsTrue(jump.HasLevels);
+            Assert.AreEqual(4f, ObstacleCourseLayout.GapForLevel(1));
+            Assert.AreEqual(7f, ObstacleCourseLayout.GapForLevel(2));
+            Assert.AreEqual("7 m gap", jump.LevelText(2));
+
+            var progress = new MissionProgress();
+            Assert.AreEqual(0, progress.Level("gap-jump"));
+            int first = progress.RecordLevel(jump, 1, 9f);
+            Assert.AreEqual(jump.RewardFor(1), first);
+            Assert.AreEqual(1, progress.Level("gap-jump"));
+            Assert.AreEqual(0, progress.RecordLevel(jump, 1, 8f), "the same level again pays nothing");
+            Assert.AreEqual(jump.RewardFor(2), progress.RecordLevel(jump, 2, 10f));
+            Assert.AreEqual(2, progress.Level("gap-jump"));
+            Assert.AreEqual(first + jump.RewardFor(2), progress.Coins);
+            Assert.Greater(jump.RewardFor(2), jump.RewardFor(1), "harder levels pay more");
+        }
+
+        [Test]
+        public void GapJump_TheGapIsBetweenTheRoads_AndTheFinishIsOnTheFarSide()
+        {
+            ObstacleCourseLayout layout = (ObstacleCourseLayout)MissionCatalog.Find("gap-jump").CourseFor(3);
+            float gap = layout.Decks[1].StartZ - layout.Decks[0].EndZ;
+            Assert.AreEqual(ObstacleCourseLayout.GapForLevel(3), gap, 0.01f);
+            Assert.Greater(layout.FinishZ, layout.Decks[1].StartZ);
+            Assert.Less(layout.FinishZ, layout.Decks[1].EndZ);
+            Assert.IsTrue(ObstacleCourseLayout.HasFallen(new Vector3(0f, -layout.DeckHeight + 2f, layout.Decks[0].EndZ + 1f)),
+                "a car sitting on the ground under the gap has fallen");
+        }
+
+        [Test]
+        public void GapJump_ACarWedgedInTheGap_HasFallen()
+        {
+            var layout = (ObstacleCourseLayout)MissionCatalog.Find("gap-jump").CourseFor(1);
+            float edge = layout.Decks[0].EndZ, landing = layout.Decks[1].StartZ;
+            Vector3 wedged = new Vector3(0f, -2.3f, landing + 0.7f); // the seat stuck nose-down against the far wall
+            Assert.IsFalse(ObstacleCourseLayout.HasFallen(wedged), "not deep enough for the old check");
+            Assert.IsTrue(layout.IsBelowRoad(wedged));
+            Assert.IsTrue(layout.IsBelowRoad(new Vector3(0f, -1f, (edge + landing) * 0.5f)), "sunk into the gap");
+            Assert.IsFalse(layout.IsBelowRoad(new Vector3(0f, 1.2f, edge - 5f)), "driving on the run-up");
+            Assert.IsFalse(layout.IsBelowRoad(new Vector3(0f, 0.5f, (edge + landing) * 0.5f)), "flying over the gap");
+            Assert.IsFalse(layout.IsBelowRoad(new Vector3(0f, -0.3f, landing + 3f)), "landed on the lower road");
+        }
+
+        [Test]
+        public void GapJump_SittingStillAtTheGap_FailsAfterThreeSeconds()
+        {
+            var layout = (ObstacleCourseLayout)MissionCatalog.Find("gap-jump").CourseFor(1);
+            var run = new MissionRun();
+            // Caught on the landing road's step: the seat looks fine, but the car doesn't move.
+            Vector3 caught = layout.ToWorld(new Vector3(0f, 0f, layout.Decks[1].StartZ + 0.5f));
+            Verdict verdict = Verdict.Going;
+            for (int i = 0; i < 100; i++) verdict = layout.Check(run, At(caught, caught.y - 1f), 0.02f); // 2 s
+            Assert.AreEqual(Verdict.Outcome.Going, verdict.Result, "2 s still is fine");
+            for (int i = 0; i < 60 && verdict.Result == Verdict.Outcome.Going; i++) verdict = layout.Check(run, At(caught, caught.y - 1f), 0.02f);
+            Assert.AreEqual(Verdict.Outcome.Failed, verdict.Result);
+            Assert.AreEqual("You got stuck in the gap.", verdict.Reason);
+
+            // Waiting still at the start of the run-up (far from the gap) is fine.
+            var waiting = new MissionRun();
+            Vector3 start = layout.StartWorld + Vector3.up;
+            for (int i = 0; i < 500; i++) verdict = layout.Check(waiting, At(start, start.y - 1f), 0.02f);
+            Assert.AreEqual(Verdict.Outcome.Going, verdict.Result);
+        }
+
+        [Test]
+        public void GapJump_BansFlyingParts_Only()
+        {
+            MissionDefinition jump = MissionCatalog.Find("gap-jump");
+            foreach (PartFunction flying in new[] { PartFunction.Propeller, PartFunction.Thruster, PartFunction.Helium, PartFunction.Wing, PartFunction.Flap })
+                Assert.IsTrue(jump.Bans(flying), flying.ToString());
+            foreach (PartFunction allowed in new[] { PartFunction.Wheel, PartFunction.Seat, PartFunction.Spring, PartFunction.Piston, PartFunction.None })
+                Assert.IsFalse(jump.Bans(allowed), allowed.ToString());
+            Assert.IsFalse(MissionCatalog.Find("obstacle-course").Bans(PartFunction.Propeller), "other missions ban nothing");
+        }
+
+        [Test]
+        public void OldProgressFiles_LoadWithLevelZero()
+        {
+            MissionProgress progress = MissionProgress.FromJson("{\"coins\": 100, \"completed\": [{\"id\": \"gap-jump\", \"bestTime\": 5}]}");
+            Assert.AreEqual(0, progress.Level("gap-jump"));
+            Assert.AreEqual(100, progress.Coins);
         }
     }
 }

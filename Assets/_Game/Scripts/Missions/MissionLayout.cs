@@ -56,6 +56,9 @@ namespace SkyForge.Missions
         /// <summary>The seat's position last step (to see it cross a gate), once there is one.</summary>
         public Vector3 PreviousSeat;
         public bool HasPreviousSeat;
+        /// <summary>Course missions: how long the seat has stayed (nearly) still at a gap, and where.</summary>
+        public float StuckTime;
+        public Vector3 StuckAt;
     }
 
     /// <summary>Where the vehicle is this step, in the world. Filled in by <see cref="MissionRunner"/>.</summary>

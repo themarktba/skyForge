@@ -17,7 +17,9 @@ namespace SkyForge.Missions
         public readonly struct Deck
         {
             public readonly float StartZ, EndZ;
-            public Deck(float startZ, float endZ) { StartZ = startZ; EndZ = endZ; }
+            /// <summary>How much lower this piece's top is than the normal road (0 = level).</summary>
+            public readonly float Drop;
+            public Deck(float startZ, float endZ, float drop = 0f) { StartZ = startZ; EndZ = endZ; Drop = drop; }
         }
 
         /// <summary>A ramp: rises from 0 to <see cref="Height"/> between StartZ and EndZ.</summary>
@@ -68,6 +70,45 @@ namespace SkyForge.Missions
             return layout;
         }
 
+        /// <summary>Shown in the mission bar (e.g. "Level 2 · 7 m gap").</summary>
+        public string StatusText = "";
+
+        /// <summary>Gap Jump: level 1 is a 4 m gap, and each level is 3 m wider.</summary>
+        public static float GapForLevel(int level) => 4f + 3f * (Mathf.Max(1, level) - 1);
+
+        /// <summary>
+        /// The Gap Jump course: a long flat run-up on a tall road (6 m, so falling in is clear), a gap of
+        /// <paramref name="gap"/> metres, then the landing road with the finish 20 m on. No ramp: speed is everything.
+        /// The landing road is 1.5 m lower: a car leaving a flat edge drops nose-first, and would otherwise
+        /// hit the landing road's side instead of its top.
+        /// East of the obstacle course.
+        /// </summary>
+        public static ObstacleCourseLayout GapJump(float gap, int level)
+        {
+            const float edge = 60f; // where the run-up road ends
+            var layout = new ObstacleCourseLayout
+            {
+                Origin = new Vector3(110f, 0f, -40f),
+                DeckHeight = 6f,
+                Width = 10f,
+                FinishZ = edge + gap + 20f,
+                StatusText = $"Level {level} · {gap:0} m gap",
+            };
+            layout.Decks.Add(new Deck(-10f, edge));
+            layout.Decks.Add(new Deck(edge + gap, edge + gap + 60f, drop: 1.5f));
+            return layout;
+        }
+
+        public override string Status(MissionRun run) => StatusText;
+
+        /// <summary>How much lower the road is at <paramref name="z"/> (0 off the road pieces or where it is level).</summary>
+        public float DropAt(float z)
+        {
+            foreach (Deck deck in Decks)
+                if (z >= deck.StartZ && z <= deck.EndZ) return deck.Drop;
+            return 0f;
+        }
+
         public override Vector3 StartWorld => ToWorld(Start);
 
         public override MissionCourse Build(Transform parent, CourseLook look) => ObstacleCourse.Create(parent, this, look);
@@ -84,9 +125,50 @@ namespace SkyForge.Missions
                 }
             }
             Vector3 seat = ToCourse(vehicle.Seat);
-            if (HasFallen(seat)) return Verdict.Failed("You fell off the course.");
+            if (HasFallen(seat) || IsBelowRoad(seat)) return Verdict.Failed("You fell off the course.");
+
+            // Hanging into a gap with the wheels in the air (or caught on a step), the car can't drive out:
+            // if it sits still at a gap for a few seconds, that's a fail too.
+            if (IsAtGap(seat) && Vector3.Distance(seat, run.StuckAt) < StuckMove)
+            {
+                run.StuckTime += dt;
+                if (run.StuckTime >= StuckSeconds) return Verdict.Failed("You got stuck in the gap.");
+            }
+            else
+            {
+                run.StuckTime = 0f;
+                run.StuckAt = seat;
+            }
             if (IsPastFinish(seat)) return Verdict.Won;
             return Verdict.Going;
+        }
+
+        /// <summary>Sitting still (moving less than this) at a gap for <see cref="StuckSeconds"/> = stuck.</summary>
+        public const float StuckMove = 0.5f;
+        public const float StuckSeconds = 3f;
+
+        /// <summary>True if the seat is over a gap between two road pieces, or within 4 m of one.</summary>
+        public bool IsAtGap(Vector3 seatCoursePoint)
+        {
+            for (int i = 1; i < Decks.Count; i++)
+            {
+                float from = Decks[i - 1].EndZ, to = Decks[i].StartZ;
+                if (to > from && seatCoursePoint.z > from - 4f && seatCoursePoint.z < to + 4f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True if the seat is more than half a metre below the road under it (over a gap: below the normal road level).
+        /// A seat always sits above the road, so this means the car dropped into a gap and got wedged there
+        /// (stuck nose-down between two road pieces, not deep enough for <see cref="HasFallen"/>).
+        /// </summary>
+        public bool IsBelowRoad(Vector3 seatCoursePoint)
+        {
+            float top = 0f; // over a gap: the normal road level
+            foreach (Deck deck in Decks)
+                if (seatCoursePoint.z >= deck.StartZ && seatCoursePoint.z <= deck.EndZ) top = -deck.Drop;
+            return seatCoursePoint.y < top - 0.5f;
         }
 
         public Vector3 ToWorld(Vector3 coursePoint) => Origin + Vector3.up * DeckHeight + coursePoint;

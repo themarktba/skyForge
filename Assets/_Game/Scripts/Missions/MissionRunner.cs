@@ -30,6 +30,7 @@ namespace SkyForge.Missions
         private readonly VehicleSnapshot snapshot = new VehicleSnapshot();
         private MissionCourse course;
         private MissionRun run = new MissionRun();
+        private MissionLayout layout; // this try's course (missions with levels have one per level)
         private MissionProgressStore store;
         private bool switchingModes; // true while we start / stop driving ourselves
 
@@ -38,9 +39,11 @@ namespace SkyForge.Missions
         /// <summary>Seconds since the start.</summary>
         public float Time => run.Time;
         /// <summary>Progress for the mission bar, e.g. "Ring 3 of 8" ("" = nothing to show).</summary>
-        public string Status => Mission != null ? Mission.Course.Status(run) : "";
+        public string Status => layout != null ? layout.Status(run) : "";
+        /// <summary>Missions with levels: the level being tried (1 = the first).</summary>
+        public int Level { get; private set; }
         /// <summary>Seconds left, or -1 if the mission has no time limit.</summary>
-        public float TimeLeft => Mission != null && Mission.Course.TimeLimit > 0f ? Mathf.Max(0f, Mission.Course.TimeLimit - run.Time) : -1f;
+        public float TimeLeft => layout != null && layout.TimeLimit > 0f ? Mathf.Max(0f, layout.TimeLimit - run.Time) : -1f;
         /// <summary>Why it failed, for the result window.</summary>
         public string FailReason { get; private set; } = "";
         /// <summary>Coins paid for the last win (0 if the mission was already done).</summary>
@@ -75,10 +78,13 @@ namespace SkyForge.Missions
             if (modes.IsCoop) return "Missions are for playing alone: leave the co-op game first.";
             if (modes.Model.Count == 0) return "Build something first.";
             if (!TryFindSeat(modes.Model, out Vector3 seatPosition)) return "Your build needs a Seat to drive.";
+            string banned = BannedPartNames(mission, modes.Model);
+            if (banned != null) return $"No flying parts in this mission: take off the {banned}.";
 
             ClearCourse();
             Mission = mission;
-            MissionLayout layout = mission.Course;
+            Level = Progress.Level(mission.Id) + 1; // after a win this is the next, harder level
+            layout = mission.CourseFor(Level);
             course = layout.Build(transform, new CourseLook
             {
                 Road = roadMaterial, Wall = wallMaterial, Spike = spikeMaterial, Finish = finishMaterial,
@@ -119,6 +125,7 @@ namespace SkyForge.Missions
             if (Current == State.Idle) return;
             ClearCourse();
             Mission = null;
+            layout = null;
             SetState(State.Idle);
             if (modes.Mode == GameMode.Drive)
             {
@@ -141,7 +148,7 @@ namespace SkyForge.Missions
                 return;
             }
             TakeSnapshot(driven.Seat.position);
-            Verdict verdict = Mission.Course.Check(run, snapshot, dt);
+            Verdict verdict = layout.Check(run, snapshot, dt);
             if (course != null) course.ShowProgress(run);
 
             if (verdict.Result == Verdict.Outcome.Failed)
@@ -150,7 +157,7 @@ namespace SkyForge.Missions
             }
             else if (verdict.Result == Verdict.Outcome.Won)
             {
-                LastReward = Progress.RecordWin(Mission, run.Time);
+                LastReward = Mission.HasLevels ? Progress.RecordLevel(Mission, Level, run.Time) : Progress.RecordWin(Mission, run.Time);
                 store.Save(Progress);
                 SetState(State.Won);
             }
@@ -217,6 +224,7 @@ namespace SkyForge.Missions
             if (switchingModes || mode != GameMode.Build || Current == State.Idle) return;
             ClearCourse();
             Mission = null;
+            layout = null;
             SetState(State.Idle);
         }
 
@@ -230,6 +238,18 @@ namespace SkyForge.Missions
                 wheels.AddRange(body.GetComponentsInChildren<RaycastWheel>());
                 partColliders.AddRange(body.GetComponentsInChildren<Collider>());
             }
+        }
+
+        /// <summary>The names of the parts in the build that the mission bans (e.g. "Propeller, Wing"), or null if none.</summary>
+        private static string BannedPartNames(MissionDefinition mission, BuildModel model)
+        {
+            var names = new SortedSet<string>();
+            foreach (PlacedPart part in model.Parts)
+            {
+                if (model.Catalog.TryGet(part.PartId, out PartDefinition definition) && mission.Bans(definition.Function))
+                    names.Add(definition.DisplayName);
+            }
+            return names.Count > 0 ? string.Join(", ", names) : null;
         }
 
         /// <summary>The driving seat's position as built: the first seat (lowest id), like Drive mode picks.</summary>

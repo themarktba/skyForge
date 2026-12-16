@@ -18,6 +18,8 @@ namespace SkyForge.Missions
         {
             public string id;
             public float bestTime;
+            /// <summary>Missions with levels: the highest level cleared (0 = none).</summary>
+            public int level;
         }
 
         // Plain fields so JsonUtility can save them.
@@ -46,6 +48,29 @@ namespace SkyForge.Missions
             completed.Add(new Entry { id = mission.Id, bestTime = seconds });
             coins += mission.Reward;
             return mission.Reward;
+        }
+
+        /// <summary>Missions with levels: the highest level cleared (0 = none yet). The next try is this + 1.</summary>
+        public int Level(string missionId) => FindEntry(missionId)?.level ?? 0;
+
+        /// <summary>
+        /// Records clearing <paramref name="level"/> of a mission with levels. Pays that level's reward the first
+        /// time it is cleared, and moves you up to it. Returns the coins paid (0 for a level already done).
+        /// </summary>
+        public int RecordLevel(MissionDefinition mission, int level, float seconds)
+        {
+            Entry entry = FindEntry(mission.Id);
+            if (entry == null)
+            {
+                entry = new Entry { id = mission.Id, bestTime = seconds };
+                completed.Add(entry);
+            }
+            if (level <= entry.level) return 0;
+            entry.level = level;
+            entry.bestTime = seconds; // the time of the highest level
+            int reward = mission.RewardFor(level);
+            coins += reward;
+            return reward;
         }
 
         private Entry FindEntry(string missionId) => completed.Find(e => e.id == missionId);
