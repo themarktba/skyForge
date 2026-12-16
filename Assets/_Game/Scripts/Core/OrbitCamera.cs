@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,6 +10,9 @@ namespace SkyForge.Core
     /// Mouse:   right-drag = orbit, middle-drag (or Shift + right-drag) = pan, scroll = zoom.
     /// Gamepad: right stick = orbit, left stick = pan, triggers = zoom.
     ///
+    /// In Drive mode it can follow a moving target (see <see cref="Follow"/>); the left stick and
+    /// triggers are then left to the vehicle.
+    ///
     /// Input changes a set of "target" values (yaw, pitch, distance, focus). Every frame the
     /// "current" values glide toward the targets, so the camera always moves smoothly.
     /// </summary>
@@ -17,6 +21,8 @@ namespace SkyForge.Core
         [Header("Input")]
         [Tooltip("The SkyForgeControls asset. Uses the 'Camera' action map.")]
         [SerializeField] private InputActionAsset controls;
+        [Tooltip("Optional: finger gestures (one finger = orbit, pinch = zoom, two fingers = pan).")]
+        [SerializeField] private TouchGestures touch;
 
         [Header("Start view")]
         [SerializeField] private Vector3 focusPoint = Vector3.zero;
@@ -52,12 +58,25 @@ namespace SkyForge.Core
         [Tooltip("Higher = snappier, lower = floatier.")]
         [SerializeField] private float sharpness = 15f;
 
+        [Header("Follow (Drive mode)")]
+        [Tooltip("Seconds after you last orbited before the camera swings back behind the vehicle.")]
+        [SerializeField] private float autoAlignDelay = 1.5f;
+        [Tooltip("How fast (degrees per second) the camera swings behind the vehicle.")]
+        [SerializeField] private float autoAlignSpeed = 120f;
+
         // Where input wants the camera to be...
         private float targetYaw, targetPitch, targetDistance;
         private Vector3 targetFocus;
         // ...and where it is right now (glides toward the targets).
         private float yaw, pitch, distance;
         private Vector3 focus;
+
+        // Following: what to look at, and which way is "behind" it.
+        private Transform followTarget;
+        private Func<Vector3> followHeading;
+        private float lastManualOrbitTime = -999f;
+        private Vector3 savedFocus;
+        private float savedDistance;
 
         private InputActionMap cameraMap;
         private InputAction pointerDelta, orbitButton, panButton, panModifier;
@@ -69,6 +88,42 @@ namespace SkyForge.Core
             targetFocus = ClampFocus(point);
             if (instant) focus = targetFocus;
         }
+
+        /// <summary>
+        /// Keep the camera centred on a moving target. <paramref name="heading"/> (optional) returns the
+        /// direction the target is travelling (or zero when it isn't), and the camera drifts behind it
+        /// whenever the player isn't orbiting by hand.
+        /// </summary>
+        public void Follow(Transform target, float followDistance, Func<Vector3> heading = null)
+        {
+            if (followTarget == null)
+            {
+                // Remember the build view so StopFollowing can return to it.
+                savedFocus = targetFocus;
+                savedDistance = targetDistance;
+            }
+            followTarget = target;
+            followHeading = heading;
+            targetDistance = Mathf.Clamp(followDistance, minDistance, maxDistance);
+        }
+
+        /// <summary>Stop following and glide back to where the camera was before.</summary>
+        public void StopFollowing()
+        {
+            if (followTarget == null && followHeading == null) return;
+            followTarget = null;
+            followHeading = null;
+            targetFocus = savedFocus;
+            targetDistance = savedDistance;
+        }
+
+        public bool IsFollowing => followTarget != null;
+
+        /// <summary>
+        /// Zoom held on screen (the + / - buttons on a phone): 1 = zoom in, -1 = zoom out, 0 = nothing.
+        /// Set by the HUD while a finger holds a button.
+        /// </summary>
+        public float HeldZoom { get; set; }
 
         private void Awake()
         {
@@ -109,6 +164,46 @@ namespace SkyForge.Core
         {
             ReadMouse();
             ReadGamepad();
+            ReadTouch();
+            if (IsFollowing) UpdateFollow();
+        }
+
+        private void ReadTouch()
+        {
+            // The on-screen zoom buttons work in Build and Drive mode.
+            if (HeldZoom != 0f) Zoom(-HeldZoom * stickZoomSpeed * Time.unscaledDeltaTime);
+
+            if (touch == null) return;
+
+            // Dragging across the whole screen width turns the camera about 270 degrees.
+            float degreesPerPixel = 270f / Mathf.Max(1, Screen.width);
+            Vector2 orbit = touch.OrbitDelta;
+            if (orbit != Vector2.zero) Orbit(orbit.x * degreesPerPixel, -orbit.y * degreesPerPixel);
+
+            // Pinching changes the distance by the same factor the fingers moved.
+            if (!Mathf.Approximately(touch.ZoomFactor, 1f))
+                targetDistance = Mathf.Clamp(targetDistance * touch.ZoomFactor, minDistance, maxDistance);
+
+            // Two fingers drag the world along with them (not while following a vehicle).
+            if (touch.PanDelta != Vector2.zero && !IsFollowing)
+            {
+                float worldPerPixel = 2f * targetDistance / Mathf.Max(1, Screen.height);
+                Pan(-touch.PanDelta * worldPerPixel);
+            }
+        }
+
+        private void UpdateFollow()
+        {
+            // Follow freely (no focus limits): vehicles can drive far beyond the build area.
+            targetFocus = followTarget.position + Vector3.up;
+
+            if (followHeading == null || Time.unscaledTime - lastManualOrbitTime < autoAlignDelay) return;
+            Vector3 heading = followHeading();
+            heading.y = 0f;
+            if (heading.sqrMagnitude < 0.0001f) return;
+
+            float behindYaw = Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg;
+            targetYaw = Mathf.MoveTowardsAngle(targetYaw, behindYaw, autoAlignSpeed * Time.unscaledDeltaTime);
         }
 
         // Camera moves after everything else this frame, so it never lags a moving target.
@@ -129,7 +224,7 @@ namespace SkyForge.Core
             bool rightHeld = orbitButton.IsPressed();
             bool wantsPan = panButton.IsPressed() || (rightHeld && panModifier.IsPressed());
 
-            if (wantsPan)
+            if (wantsPan && !IsFollowing)
             {
                 Pan(-delta * mousePanSpeed * targetDistance);
             }
@@ -154,6 +249,9 @@ namespace SkyForge.Core
             Vector2 orbit = stickOrbit.ReadValue<Vector2>();
             Orbit(orbit.x * stickOrbitSpeed * dt, -orbit.y * stickOrbitSpeed * dt);
 
+            // While following, the left stick and triggers drive the vehicle instead.
+            if (IsFollowing) return;
+
             Vector2 pan = stickPan.ReadValue<Vector2>();
             Pan(pan * stickPanSpeed * targetDistance * dt);
 
@@ -164,6 +262,7 @@ namespace SkyForge.Core
 
         private void Orbit(float yawDelta, float pitchDelta)
         {
+            if (Mathf.Abs(yawDelta) > 0.001f || Mathf.Abs(pitchDelta) > 0.001f) lastManualOrbitTime = Time.unscaledTime;
             targetYaw += yawDelta;
             targetPitch = Mathf.Clamp(targetPitch + pitchDelta, minPitch, maxPitch);
         }

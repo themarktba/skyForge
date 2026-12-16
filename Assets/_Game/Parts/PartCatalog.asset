@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d741e3efc7bf2248a5e693f345aaf17, type: 3}
+  m_Name: PartCatalog
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartCatalog
+  parts:
+  - {fileID: 11400000, guid: 37a1915a2d14ae449a13c096fb3dc8a2, type: 2}
+  - {fileID: 11400000, guid: 4ffae583cc1b59243be45c7ce4d4e368, type: 2}
+  - {fileID: 11400000, guid: b90fb56301526274898647729c582434, type: 2}
+  - {fileID: 11400000, guid: 68c7a2d4ed3f2c04ebda6434cc861e80, type: 2}
+  - {fileID: 11400000, guid: 4411e8eb63599c24492c1a8dfa27a16c, type: 2}
+  - {fileID: 11400000, guid: f8a7fa07393c1f744a49a25cf23ccfe3, type: 2}
+  - {fileID: 11400000, guid: 72aba6b47289dde429cebf2b6b8223b8, type: 2}
+  - {fileID: 11400000, guid: f9367f7f1f55e454b88f6d7c14db039a, type: 2}
+  - {fileID: 11400000, guid: cbdf51c12d349494dacec456dd4c9ad7, type: 2}
+  - {fileID: 11400000, guid: a795645a3345aa0409153437d879a7d6, type: 2}
+  - {fileID: 11400000, guid: 24f174ae6e7537842abcd4bd1f53ec0d, type: 2}
+  - {fileID: 11400000, guid: a77566fa62b3383488799c41041b15b6, type: 2}
+  - {fileID: 11400000, guid: 86b404ab22810ac429e484df6e3674dd, type: 2}
+  - {fileID: 11400000, guid: 1396aa008b3ed314bb17b3e99fc709c9, type: 2}
+  - {fileID: 11400000, guid: 4e205dbc5bfe542478759256d282cedb, type: 2}
+  - {fileID: 11400000, guid: 38eced3d9f8f7204db7209fad7f0ac50, type: 2}
+  - {fileID: 11400000, guid: 6e7dc9d9b7f714242a8ef33a3bae4631, type: 2}
+  - {fileID: 11400000, guid: fc59220b30df0b545b5129a6205e10b4, type: 2}
+  - {fileID: 11400000, guid: e88656778b8c0974585e1e42fc22101b, type: 2}

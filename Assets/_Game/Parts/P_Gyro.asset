@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f4990dde646c17459aac3155805b8e5, type: 3}
+  m_Name: P_Gyro
+  m_EditorClassIdentifier: SkyForge.Game::SkyForge.Parts.PartDefinition
+  id: gyro
+  displayName: Gyroscope
+  category: 1
+  prefab: {fileID: 852045050940014223, guid: d03c16c09715973468f2c78bd222174e, type: 3}
+  mass: 6
+  buoyancy: 6
+  size: {x: 1, y: 1, z: 1}
+  isPowered: 1
+  function: 11
+  settings:
+  - key: pitch
+    label: Nose up / down
+    defaultValue: 0
+    min: -60
+    max: 60
+    step: 5
+    isToggle: 0
+    unit: "\xB0"
+    zeroText: 
+  - key: roll
+    label: Roll right / left
+    defaultValue: 0
+    min: -60
+    max: 60
+    step: 5
+    isToggle: 0
+    unit: "\xB0"
+    zeroText: 
+  - key: strength
+    label: Strength
+    defaultValue: 1
+    min: 0.25
+    max: 4
+    step: 0.25
+    isToggle: 0
+    unit: x
+    zeroText: 
+  - key: on
+    label: On at start
+    defaultValue: 1
+    min: 0
+    max: 1
+    step: 1
+    isToggle: 1
+    unit: 
+    zeroText: 
+  keys:
+  - action: toggle
+    label: On / off
+    defaultBinding: <Keyboard>/g

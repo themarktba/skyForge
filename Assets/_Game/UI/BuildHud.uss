@@ -1,0 +1,673 @@
+/* SkyForge build HUD - dark slate panels with a warm amber accent. */
+
+.hud {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+}
+
+.panel {
+    position: absolute;
+    background-color: rgba(24, 30, 38, 0.82);
+    border-radius: 10px;
+    padding: 8px;
+}
+
+/* ---- Top bar ---- */
+.top-bar {
+    top: 12px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+    align-items: center;
+    min-width: 640px;
+}
+
+.status {
+    flex-grow: 1;
+    -unity-text-align: middle-center;
+    color: rgb(255, 150, 120);
+    font-size: 19px;
+    margin: 0 12px;
+}
+
+.count {
+    color: rgb(210, 220, 230);
+    font-size: 18px;
+    margin-right: 6px;
+    min-width: 120px;
+    -unity-text-align: middle-right;
+}
+
+/* ---- Tool bar (left) ---- */
+.tool-bar {
+    left: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 10px;
+}
+
+.hint {
+    color: rgb(150, 160, 172);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+}
+
+/* ---- Part bar (bottom) ---- */
+.part-bar {
+    bottom: 12px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+    max-width: 92%;
+}
+
+.part-scroll {
+    flex-shrink: 1;
+}
+
+.part-scroll > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container {
+    flex-direction: row;
+}
+
+/* ---- Colour bar (right) ---- */
+.color-bar {
+    right: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 120px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* ---- Buttons ---- */
+Button {
+    background-color: rgb(52, 62, 76);
+    color: rgb(230, 236, 242);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 8px;
+    margin: 3px;
+    font-size: 18px;
+}
+
+Button:hover {
+    background-color: rgb(68, 80, 98);
+}
+
+Button:active {
+    background-color: rgb(90, 104, 124);
+}
+
+Button:disabled {
+    opacity: 0.35;
+}
+
+Button.selected {
+    border-color: rgb(255, 176, 56);
+    background-color: rgb(78, 70, 52);
+}
+
+.tool-button {
+    width: 124px;
+    height: 62px;
+    white-space: normal;
+    font-size: 17px;
+}
+
+.small-button {
+    width: 78px;
+    height: 40px;
+}
+
+/* A small button that grows to fit longer labels ("Play together"). */
+.wide-button {
+    width: auto;
+    min-width: 78px;
+    padding: 0 12px;
+}
+
+.part-button {
+    width: 116px;
+    height: 64px;
+}
+
+.swatch {
+    width: 38px;
+    height: 38px;
+    margin: 3px;
+    padding: 0;
+    border-radius: 6px;
+}
+
+.swatch:hover {
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* Keep the swatch's own colour when selected; only the border changes. */
+.swatch.selected {
+    border-color: rgb(255, 176, 56);
+    border-width: 3px;
+}
+
+/* ---- Builds (save / load) window ---- */
+.hidden {
+    display: none;
+}
+
+.builds-panel {
+    top: 70px;
+    left: 50%;
+    translate: -50% 0;
+    width: 560px;
+    max-height: 520px;
+    padding: 12px;
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.panel-title {
+    flex-grow: 1;
+    color: rgb(255, 196, 110);
+    font-size: 22px;
+    -unity-font-style: bold;
+    margin-left: 4px;
+}
+
+.name-field {
+    flex-grow: 1;
+    font-size: 18px;
+    margin: 3px;
+}
+
+.name-field > .unity-base-text-field__input {
+    background-color: rgb(14, 18, 24);
+    color: rgb(235, 240, 245);
+    border-color: rgb(80, 92, 108);
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+.panel-message {
+    color: rgb(160, 220, 170);
+    font-size: 16px;
+    margin: 6px 4px;
+    white-space: normal;
+}
+
+.panel-message.error {
+    color: rgb(255, 140, 120);
+}
+
+.build-list {
+    max-height: 340px;
+    margin-top: 4px;
+}
+
+.build-row {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    margin: 2px 0;
+    padding: 2px 4px;
+}
+
+.build-name {
+    flex-grow: 1;
+    color: rgb(225, 232, 240);
+    font-size: 17px;
+    margin-left: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+Button.danger {
+    background-color: rgb(96, 46, 46);
+}
+
+Button.danger:hover {
+    background-color: rgb(124, 56, 56);
+}
+
+Button.confirming {
+    background-color: rgb(170, 110, 30);
+    border-color: rgb(255, 196, 110);
+}
+
+/* ---- Drive mode ---- */
+Button.accent {
+    background-color: rgb(168, 104, 24);
+}
+
+Button.accent:hover {
+    background-color: rgb(196, 124, 34);
+}
+
+.drive-bar {
+    top: 12px;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.speed {
+    color: rgb(255, 196, 110);
+    font-size: 26px;
+    -unity-font-style: bold;
+    min-width: 130px;
+    -unity-text-align: middle-center;
+    margin: 0 10px;
+}
+
+.drive-keys {
+    color: rgb(170, 180, 192);
+    font-size: 16px;
+    margin-right: 8px;
+}
+
+/* ---- Configure window ---- */
+.config-panel {
+    left: 162px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 470px;
+    padding: 12px;
+}
+
+.config-row {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    margin: 2px 0;
+    padding: 2px 6px;
+}
+
+.config-label {
+    flex-grow: 1;
+    color: rgb(225, 232, 240);
+    font-size: 17px;
+}
+
+.config-value {
+    color: rgb(255, 196, 110);
+    font-size: 17px;
+    min-width: 96px;
+    -unity-text-align: middle-right;
+    margin-right: 6px;
+}
+
+.section-label {
+    color: rgb(150, 160, 172);
+    font-size: 15px;
+    margin: 10px 4px 2px 4px;
+}
+
+.step-button {
+    width: 44px;
+    height: 38px;
+    font-size: 22px;
+}
+
+.key-button {
+    min-width: 170px;
+    height: 38px;
+}
+
+.part-keys {
+    color: rgb(150, 220, 255);
+    font-size: 15px;
+    margin: 4px 6px 0 6px;
+}
+
+/* ---- Centre of mass / lift legend (top right, Build mode) ---- */
+.balance-panel {
+    top: 12px;
+    right: 12px;
+    flex-direction: column;
+    padding: 8px 12px;
+    max-width: 330px;
+}
+
+.legend {
+    font-size: 18px;
+    margin: 1px 0;
+    padding: 0;
+}
+
+.legend-mass { color: rgb(255, 200, 40); }
+.legend-lift { color: rgb(90, 175, 255); }
+
+.balance-hint {
+    font-size: 16px;
+    margin-top: 6px;
+    padding: 0;
+    white-space: normal;
+    color: rgb(210, 220, 230);
+}
+
+.balance-hint.good { color: rgb(140, 220, 150); }
+.balance-hint.warn { color: rgb(255, 196, 110); }
+.balance-hint.bad { color: rgb(255, 130, 110); }
+
+/* ---- Play together window ---- */
+.mp-panel {
+    top: 70px;
+    left: 50%;
+    translate: -50% 0;
+    width: 560px;
+    max-height: 600px;
+    padding: 12px;
+}
+
+.mp-section {
+    color: rgb(200, 210, 225);
+    font-size: 16px;
+    -unity-font-style: bold;
+    margin: 10px 4px 2px 4px;
+}
+
+.mp-code {
+    flex-grow: 1;
+    color: rgb(255, 230, 160);
+    font-size: 24px;
+    -unity-font-style: bold;
+    margin: 4px;
+}
+
+.mp-info {
+    font-size: 17px;
+    color: rgb(225, 230, 235);
+    margin: 4px;
+    white-space: normal;
+}
+
+/* ---- Phones and tablets: the root gets the "touch" class ---- */
+.touch-only {
+    display: none;
+}
+
+.touch .touch-only {
+    display: flex;
+}
+
+.touch .desktop-only {
+    display: none;
+}
+
+.touch Button {
+    font-size: 21px;
+    margin: 4px;
+}
+
+.touch .tool-button {
+    width: 156px;
+    height: 80px;
+    font-size: 21px;
+}
+
+.touch .small-button {
+    width: 104px;
+    height: 58px;
+}
+
+.touch .wide-button {
+    width: auto;
+}
+
+.touch .part-button {
+    width: 140px;
+    height: 84px;
+}
+
+.rotate-button {
+    width: 48px;
+    height: 58px;
+    font-size: 16px;
+    padding: 0;
+}
+
+.touch .rotate-button {
+    font-size: 16px;
+    margin: 2px;
+}
+
+.touch .color-bar {
+    width: 160px;
+}
+
+.touch .swatch {
+    width: 50px;
+    height: 50px;
+}
+
+/* ---- Touch driving: stick (bottom left), buttons (bottom right) ---- */
+.touch-drive {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+}
+
+.stick {
+    position: absolute;
+    left: 48px;
+    bottom: 48px;
+    width: 260px;
+    height: 260px;
+    border-radius: 130px;
+    background-color: rgba(24, 30, 38, 0.55);
+    border-width: 3px;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.stick-knob {
+    position: absolute;
+    left: 72px;
+    top: 72px;
+    width: 110px;
+    height: 110px;
+    border-radius: 55px;
+    background-color: rgba(255, 176, 56, 0.8);
+}
+
+.touch-buttons {
+    position: absolute;
+    right: 32px;
+    bottom: 40px;
+    max-width: 640px;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.touch-part-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.hold-button {
+    min-width: 120px;
+    height: 96px;
+    margin: 5px;
+    padding: 0 10px;
+    border-radius: 14px;
+    background-color: rgba(52, 62, 76, 0.85);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.15);
+    justify-content: center;
+}
+
+.hold-button > Label {
+    color: rgb(230, 236, 242);
+    font-size: 24px;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+}
+
+.hold-button.pressed {
+    background-color: rgb(168, 104, 24);
+    border-color: rgb(255, 196, 110);
+}
+
+.brake-button {
+    width: 170px;
+    height: 130px;
+}
+
+.flip-button {
+    width: 120px;
+    height: 130px;
+}
+
+/* ---- Zoom buttons (top left, touch only) ---- */
+.zoom-bar {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    flex-direction: row;
+}
+
+.zoom-button {
+    width: 84px;
+    height: 84px;
+    min-width: 84px;
+    padding: 0;
+}
+
+.zoom-button > Label {
+    font-size: 40px;
+}
+
+/* ---- Several keys per action (Configure window) ---- */
+.config-panel {
+    width: 600px;
+}
+
+.key-list {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 400px;
+}
+
+.key-list .key-button {
+    min-width: 96px;
+    width: auto;
+    padding: 0 8px;
+    margin-right: 0;
+}
+
+.remove-key-button {
+    width: 30px;
+    height: 38px;
+    padding: 0;
+    margin-left: 0;
+    font-size: 18px;
+    background-color: rgb(70, 50, 54);
+}
+
+/* ---- Weight and lift numbers (top of the balance panel) ---- */
+.stat-row {
+    margin-bottom: 4px;
+}
+
+.stat {
+    font-size: 20px;
+    -unity-font-style: bold;
+    margin: 0 14px 0 0;
+    padding: 0;
+}
+
+.stat-weight { color: rgb(255, 200, 40); }
+.stat-lift { color: rgb(90, 175, 255); }
+.stat-lift.none { color: rgb(120, 130, 142); }
+
+.stat-detail {
+    font-size: 15px;
+    color: rgb(170, 180, 192);
+    margin: 0 0 6px 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.stat-detail.good { color: rgb(140, 220, 150); }
+
+/* ---- Missions ---- */
+.coins {
+    color: rgb(255, 210, 90);
+    font-size: 17px;
+    -unity-font-style: bold;
+    margin: 0 8px;
+}
+
+.missions-panel {
+    top: 70px;
+    left: 50%;
+    translate: -50% 0;
+    width: 600px;
+    max-height: 520px;
+    padding: 12px;
+}
+
+.mission-row {
+    padding: 6px 6px;
+}
+
+.mission-description {
+    color: rgb(185, 195, 208);
+    font-size: 15px;
+    white-space: normal;
+    margin: 2px 6px 4px 6px;
+}
+
+.mission-done {
+    color: rgb(140, 220, 150);
+    font-size: 16px;
+    margin: 0 8px;
+}
+
+.mission-bar {
+    top: 12px;
+    left: 12px;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+}
+
+.mission-title {
+    color: rgb(255, 196, 110);
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin-right: 10px;
+}
+
+.mission-time {
+    color: rgb(235, 240, 245);
+    font-size: 18px;
+    min-width: 70px;
+    margin-right: 10px;
+}
+
+.mission-result {
+    top: 38%;
+    left: 50%;
+    translate: -50% -50%;
+    width: 440px;
+    padding: 16px;
+    align-items: center;
+}
+
+.mission-result-title {
+    color: rgb(140, 220, 150);
+    font-size: 30px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+}
+
+.mission-result-title.failed {
+    color: rgb(255, 140, 120);
+}
